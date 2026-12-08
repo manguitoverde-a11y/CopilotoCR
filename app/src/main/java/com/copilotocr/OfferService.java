@@ -260,6 +260,7 @@ public class OfferService extends AccessibilityService {
     }
 
     private int[] lastPrint;
+    private boolean lastOcrLooksLikeOffer;
     private int skipped;
 
     /** Tiny 24×16 brightness grid of the lower screen: costs almost nothing, tells if anything changed. */
@@ -287,7 +288,8 @@ public class OfferService extends AccessibilityService {
         int[] fp = fingerprint(full, topFp);
         boolean same = lastPrint != null && changed(fp, lastPrint) < 8;
         lastPrint = fp;
-        if (same && skipped < 10) {
+        // Never skip while an offer-like screen could not be read yet: retry until it is read or gone.
+        if (same && skipped < 6 && (card != null || !lastOcrLooksLikeOffer)) {
             skipped++;
             if (card != null) lastOcrOfferAt = SystemClock.uptimeMillis(); // offer still on screen
             ocrBusy = false;
@@ -320,6 +322,11 @@ public class OfferService extends AccessibilityService {
                         List<String> texts = new ArrayList<>();
                         for (Item it : items) texts.add(it.text);
                         Offer offer = OfferParser.parse(texts);
+                        String joined = String.join(" ", texts);
+                        lastOcrLooksLikeOffer = offer == null && (joined.contains("CRC") || joined.contains("distancia") || joined.contains("Viaje"));
+                        if (lastOcrLooksLikeOffer && store.profile().learningMode) {
+                            store.appendLearning("OCR NOT READ " + stamp() + "\n" + String.join("\n", texts));
+                        }
                         store.setDiag("ocr", stamp() + " · " + items.size() + " lines · " + (offer == null ? "no offer" : "offer"));
                         if (offer != null) {
                             lastOcrOfferAt = SystemClock.uptimeMillis();
