@@ -63,6 +63,19 @@ public class MainActivity extends Activity {
         content.setPadding(dp(20), dp(20), dp(20), dp(32));
         scroll.addView(content);
         setContentView(scroll);
+        // Android 15 draws apps edge to edge: keep content clear of the status and navigation bars.
+        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                top = bars.top; bottom = bars.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
+            }
+            content.setPadding(dp(20), top + dp(16), dp(20), bottom + dp(32));
+            return insets;
+        });
         if (!store.configured()) page = SETUP;
     }
 
@@ -290,6 +303,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "?"; }
+    }
+
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     private static String fmt(double v) {
@@ -431,6 +449,9 @@ public class MainActivity extends Activity {
         test.setGravity(Gravity.CENTER);
         test.setPadding(0, dp(18), 0, dp(8));
         test.setOnClickListener(v -> testSample());
+        TextView ver = text(content, "Copiloto CR · v" + versionName(), 12, MUTED, REG);
+        ver.setGravity(Gravity.CENTER);
+        ver.setPadding(0, dp(4), 0, 0);
     }
 
     private View progress(ViewGroup parent, float f, int color) {
