@@ -147,8 +147,21 @@ public class Store extends SQLiteOpenHelper {
         getWritableDatabase().update("offers", v, "id = ?", new String[]{String.valueOf(id)});
     }
 
-    /** Net earned today from trips the driver accepted. */
+    /** Today's earnings exactly as Uber shows them on its home screen. */
+    public void setUberEarnedToday(double crc) {
+        prefs.edit().putLong("uberEarnedDay", startOfToday()).putFloat("uberEarned", (float) crc).apply();
+    }
+
+    public boolean hasUberEarnedToday() { return prefs.getLong("uberEarnedDay", 0) == startOfToday(); }
+
+    /** Today's earnings: Uber's own number when we have it, otherwise our estimate from accepted trips. */
     public double todayEarned() {
+        if (hasUberEarnedToday()) return prefs.getFloat("uberEarned", 0);
+        return estimatedEarned();
+    }
+
+    /** Net earned today from trips the driver accepted (estimate). */
+    public double estimatedEarned() {
         try (Cursor c = getReadableDatabase().rawQuery(
                 "SELECT COALESCE(SUM(net),0) FROM offers WHERE accepted = 1 AND ts >= ?",
                 new String[]{String.valueOf(startOfToday())})) {

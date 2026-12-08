@@ -87,7 +87,7 @@ public class OfferService extends AccessibilityService {
         @Override public void run() {
             try {
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-                if ((pm == null || pm.isInteractive()) && uberOnScreen()) requestOcr(SystemClock.uptimeMillis());
+                if ((pm == null || pm.isInteractive()) && !uberOffline && uberOnScreen()) requestOcr(SystemClock.uptimeMillis());
             } catch (Throwable ignored) {}
             handler.postDelayed(this, 1500);
         }
@@ -184,6 +184,8 @@ public class OfferService extends AccessibilityService {
             }
         }
 
+        readUberStatus(items);
+
         List<String> texts = new ArrayList<>();
         for (Item it : items) texts.add(it.text);
         Offer offer = OfferParser.parse(texts);
@@ -257,7 +259,42 @@ public class OfferService extends AccessibilityService {
         }
     }
 
+    private int[] lastPrint;
+    private int skipped;
+
+    /** Tiny 24×16 brightness grid of the lower screen: costs almost nothing, tells if anything changed. */
+    private static int[] fingerprint(Bitmap b, int top) {
+        int[] f = new int[24 * 16];
+        int h = b.getHeight() - top;
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 24; x++) {
+                int c = b.getPixel(Math.min(b.getWidth() - 1, x * b.getWidth() / 24 + 2), Math.min(b.getHeight() - 1, top + y * h / 16 + 2));
+                f[y * 24 + x] = ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 48; // 16 brightness levels
+            }
+        }
+        return f;
+    }
+
+    private static int changed(int[] a, int[] b) {
+        int n = 0;
+        for (int i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1) n++;
+        return n;
+    }
+
     private void runOcr(Bitmap full) {
+        // Skip the expensive text recognition when the lower screen looks the same as last time
+        int topFp = Math.round(full.getHeight() * 0.38f);
+        int[] fp = fingerprint(full, topFp);
+        boolean same = lastPrint != null && changed(fp, lastPrint) < 8;
+        lastPrint = fp;
+        if (same && skipped < 10) {
+            skipped++;
+            if (card != null) lastOcrOfferAt = SystemClock.uptimeMillis(); // offer still on screen
+            ocrBusy = false;
+            full.recycle();
+            return;
+        }
+        skipped = 0;
         // Only the lower part of the screen: Uber's offer card. Our own card sits at the top and is skipped.
         int top = Math.round(full.getHeight() * 0.38f);
         final Bitmap crop = Bitmap.createBitmap(full, 0, top, full.getWidth(), full.getHeight() - top);
@@ -308,6 +345,23 @@ public class OfferService extends AccessibilityService {
                     ocrBusy = false;
                     store.setDiag("ocr", stamp() + " failed " + err);
                 });
+    }
+
+    /** Uber shows today's real earnings ("9.507,47CRC · HOY") and whether you are online: both readable. */
+    private boolean uberOffline;
+
+    private void readUberStatus(List<Item> items) {
+        for (Item it : items) {
+            if (it.id.endsWith("ub__earnings_tracker_counter_content_status") && it.text.matches(".*\\d.*") && it.text.contains("CRC")) {
+                store.setUberEarnedToday(Text.money(it.text));
+            }
+            if (it.id.endsWith("status_label_leading")) {
+                String t = it.text.toLowerCase(Locale.ROOT);
+                if (t.contains("desconectado") || t.contains("offline")) uberOffline = true;
+                else if (t.contains("conectado") || t.contains("buscando") || t.contains("online")) uberOffline = false;
+            }
+            if (it.id.endsWith("go_online_button")) uberOffline = true;
+        }
     }
 
     private long lastUnreadLog;
