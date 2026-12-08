@@ -1,0 +1,133 @@
+package com.copilotocr;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Turns the text on the Uber Driver offer card into an {@link Offer}.
+ * Built from the Costa Rica card layout (Spanish), with English/Portuguese fallbacks:
+ *
+ *   UberX
+ *   1.837,53 CRC
+ *   18 min • 5.0 km
+ *   4,86 (271)   Verificado
+ *   +400,00 CRC incluido
+ *   A 12 min (3.4 km) de distancia
+ *   TREJOS - SAN RAFAEL - ESCAZU
+ *   Viaje: 6 min (1.6 km)
+ *   ESCAZU -ESCAZU
+ *   Me interesa
+ */
+public final class OfferParser {
+    private OfferParser() {}
+
+    private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static final String N = "(\\d[\\d.,]*)";
+    private static final String DUR = "(?:(\\d+)\\s*h(?:r|rs|ora|oras)?\\s*)?(\\d+)\\s*min";
+
+    private static final Pattern FARE_CRC = Pattern.compile(N + "\\s*CRC", CI);
+    private static final Pattern FARE_SYM = Pattern.compile("₡\\s*" + N);
+    private static final Pattern BOOST = Pattern.compile("\\+\\s*₡?\\s*" + N + "\\s*(?:CRC)?\\s*(?:incluido|included|incluído)", CI);
+    private static final Pattern TOTAL = Pattern.compile("^" + DUR + "\\s*[•·\\-]\\s*" + N + "\\s*km", CI);
+    private static final Pattern PICKUP = Pattern.compile(DUR + "\\s*\\(" + N + "\\s*km\\)\\s*(?:de distancia|away|de dist)", CI);
+    private static final Pattern TRIP = Pattern.compile("(?:Viaje|Trip|Viagem)\\s*:?\\s*" + DUR + "\\s*\\(" + N + "\\s*km\\)", CI);
+    private static final Pattern RATING = Pattern.compile("(\\d[.,]\\d{1,2})\\s*\\((\\d[\\d.,]*)\\)");
+    private static final Pattern PRODUCT = Pattern.compile("^(Uber\\s?[A-Za-z]+|Comfort|Flash|Moto[A-Za-z]*|Black|XL)$", CI);
+    private static final Pattern CASH = Pattern.compile("\\b(efectivo|cash|dinheiro)\\b", CI);
+    private static final Pattern HAS_DUR =Pattern.compile("\\d+\\s*min", CI);
+
+    private static int minutes(Matcher m, int hGroup, int mGroup) {
+        int h = m.group(hGroup) != null ? Integer.parseInt(m.group(hGroup)) : 0;
+        return h * 60 + Integer.parseInt(m.group(mGroup));
+    }
+
+    private static boolean looksLikeLocation(String s) {
+        String l = s.toLowerCase(Locale.ROOT);
+        return s.length() >= 3
+                && !HAS_DUR.matcher(s).find()
+                && !l.contains("crc") && !s.contains("₡")
+                && !l.contains("me interesa") && !l.contains("aceptar") && !l.contains("accept")
+                && s.matches(".*[A-Za-zÁÉÍÓÚÑáéíóúñ].*");
+    }
+
+    /** @return the parsed offer, or null if this screen is not an offer card. */
+    public static Offer parse(List<String> raw) {
+        List<String> lines = new ArrayList<>();
+        for (String r : raw) {
+            if (r == null) continue;
+            for (String p : r.split("\\n")) {
+                String t = p.trim();
+                if (!t.isEmpty()) lines.add(t);
+            }
+        }
+
+        Offer o = new Offer();
+        List<double[]> fareCandidates = new ArrayList<>(); // {lineIndex, value}
+        int totalIdx = -1, pickupIdx = -1, tripIdx = -1;
+
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            String low = line.toLowerCase(Locale.ROOT);
+
+            Matcher m = BOOST.matcher(line);
+            if (m.find()) { o.boost = Text.money(m.group(1)); continue; }
+
+            if (!line.startsWith("+")) {
+                m = FARE_CRC.matcher(line);
+                if (m.find()) fareCandidates.add(new double[]{i, Text.money(m.group(1))});
+                else {
+                    m = FARE_SYM.matcher(line);
+                    if (m.find() && !HAS_DUR.matcher(line).find()) fareCandidates.add(new double[]{i, Text.money(m.group(1))});
+                }
+            }
+
+            m = TOTAL.matcher(line);
+            if (totalIdx < 0 && m.find()) { o.totalMin = minutes(m, 1, 2); o.totalKm = Text.num(m.group(3)); totalIdx = i; continue; }
+
+            m = TRIP.matcher(line);
+            if (tripIdx < 0 && m.find()) {
+                o.tripMin = minutes(m, 1, 2); o.tripKm = Text.num(m.group(3)); tripIdx = i;
+                if (i + 1 < lines.size() && looksLikeLocation(lines.get(i + 1))) o.dropoffLoc = lines.get(i + 1);
+                continue;
+            }
+
+            m = PICKUP.matcher(line);
+            if (pickupIdx < 0 && m.find()) {
+                o.pickupMin = minutes(m, 1, 2); o.pickupKm = Text.num(m.group(3)); pickupIdx = i;
+                if (i + 1 < lines.size() && looksLikeLocation(lines.get(i + 1))) o.pickupLoc = lines.get(i + 1);
+                continue;
+            }
+
+            m = RATING.matcher(line);
+            if (o.rating == 0 && m.find()) {
+                o.rating = Text.num(m.group(1));
+                o.riderTrips = (int) Text.money(m.group(2));
+            }
+            if (low.contains("nuevo usuario") || low.equals("nuevo") || low.contains("new rider")) o.riderTrips = 0;
+            if (low.contains("verificado") || low.contains("verified")) o.verified = true;
+            if (CASH.matcher(line).find()) o.cash = true;
+            if (o.product.isEmpty() && PRODUCT.matcher(line).matches()) o.product = line;
+        }
+
+        if (tripIdx < 0 && totalIdx < 0) return null;
+
+        // The fare is the CRC amount closest above the "18 min • 5.0 km" line
+        // (avoids grabbing the daily-earnings pill elsewhere on the screen).
+        int anchor = totalIdx >= 0 ? totalIdx : (pickupIdx >= 0 ? pickupIdx : tripIdx);
+        for (double[] c : fareCandidates) if (c[0] < anchor) o.fare = c[1];
+        if (o.fare == 0 && !fareCandidates.isEmpty()) o.fare = fareCandidates.get(0)[1];
+        if (o.fare <= 0) return null;
+
+        if (o.totalKm == 0) { o.totalKm = o.pickupKm + o.tripKm; o.totalMin = o.pickupMin + o.tripMin; }
+        if (o.pickupKm == 0 && o.tripKm > 0 && o.totalKm > o.tripKm) {
+            o.pickupKm = Math.round((o.totalKm - o.tripKm) * 10) / 10.0;
+            o.pickupMin = Math.max(0, o.totalMin - o.tripMin);
+        }
+        if (o.tripKm == 0) { o.tripKm = Math.max(0, o.totalKm - o.pickupKm); o.tripMin = Math.max(0, o.totalMin - o.pickupMin); }
+        if (o.totalMin <= 0 || o.totalKm <= 0) return null;
+        return o;
+    }
+}

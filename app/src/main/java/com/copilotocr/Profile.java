@@ -1,0 +1,66 @@
+package com.copilotocr;
+
+/**
+ * Vehicle + earnings settings. Works for any vehicle: you set how far it goes per unit of
+ * energy (km per kWh or km per liter) and what that unit costs. Pure Java.
+ */
+public class Profile {
+    public static final String ELECTRIC = "Electric", GASOLINE = "Gasoline", DIESEL = "Diesel",
+            HYBRID = "Hybrid", MOTORCYCLE = "Motorcycle";
+    public static final String[] TYPES = {ELECTRIC, GASOLINE, DIESEL, HYBRID, MOTORCYCLE};
+
+    public String type = GASOLINE;
+    public double efficiency;      // km per kWh (electric) or km per liter (others)
+    public double energyPrice;     // CRC per kWh or per liter
+    public double maintPerKm;      // tires, oil, brakes, wear — CRC per km
+    public double fixedPerHour;    // insurance, rental, phone plan... spread per driving hour
+    public double feePercent;      // extra commission to subtract, if the card shows gross fare
+    /** Net earnings per hour considered "good". 5000 CRC ≈ US$10/h (US minimum-wage benchmark). */
+    public double targetPerHour = 5000;
+    /** Below target but at least this fraction of it = "marginal". */
+    public double marginalFraction = 0.8;
+    public int minRiderTrips = 10;
+    public double minRating = 4.7;
+
+    /** Cash trips: red card and "avoid" whatever they pay. */
+    public boolean avoidCash = true;
+    /** Place names (as Uber writes them) that count as near home, e.g. "ESCAZU, SANTA ANA". */
+    public String homeTerms = "";
+    /** 0 = no limit. */
+    public double maxPickupKm = 0, maxTripKm = 0;
+    /** Heading-home mode: on now, or automatically from this hour (-1 = never automatic). */
+    public boolean headingHomeNow = false;
+    public int headingHomeAfter = -1;
+
+    public static final int VOICE_OFF = 0, VOICE_WARNINGS = 1, VOICE_ALL = 2;
+    /** Off by default: no sound unless the driver turns it on. */
+    public int voiceMode = VOICE_OFF;
+
+    public boolean headingHomeAt(int hour) {
+        if (headingHomeNow) return true;
+        if (headingHomeAfter < 0) return false;
+        // "after 21" stays on past midnight until 05:00
+        return hour >= headingHomeAfter || (headingHomeAfter > 5 && hour < 5);
+    }
+
+    public boolean isElectric() { return ELECTRIC.equals(type); }
+    public String unit() { return isElectric() ? "kWh" : "liter"; }
+
+    /** Starting estimates per vehicle type. The driver should replace them with real numbers. */
+    public static Profile defaults(String type) {
+        Profile p = new Profile();
+        p.type = type;
+        switch (type) {
+            case ELECTRIC:   p.efficiency = 6.5;  p.energyPrice = 120; p.maintPerKm = 15; break;
+            case DIESEL:     p.efficiency = 14;   p.energyPrice = 700; p.maintPerKm = 30; break;
+            case HYBRID:     p.efficiency = 20;   p.energyPrice = 780; p.maintPerKm = 25; break;
+            case MOTORCYCLE: p.efficiency = 30;   p.energyPrice = 780; p.maintPerKm = 12; break;
+            default:         p.efficiency = 12;   p.energyPrice = 780; p.maintPerKm = 30; break;
+        }
+        return p;
+    }
+
+    public double energyCostPerKm() {
+        return efficiency > 0 ? energyPrice / efficiency : 0;
+    }
+}
