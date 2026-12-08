@@ -18,6 +18,9 @@
 - Diagnóstico shows the last raw text that looked like an offer
 - Stay on: battery exemption, autostart shortcuts, ADB self-repair + 15-min watchdog
 
+- UI v2 (navy/silver/lavender): modular home (status, today, your week, heading home, where it pays best), settings as questions, "?" help sheet on every module and setting, card guide, editable home
+- Real ₡/h per day: (Uber earnings − trip costs) ÷ hours online (from Uber's own status), good/OK/slow days, best trip of the day and week
+
 ## To do
 - **Real trip time tracking** — needs screenshots of 3 Uber screens: heading to pickup, trip in progress,
   trip completed (with final amount). Gives real pickup/trip time vs Uber's estimate, waiting between trips,
