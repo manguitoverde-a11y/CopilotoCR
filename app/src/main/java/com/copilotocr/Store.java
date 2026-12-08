@@ -79,6 +79,11 @@ public class Store extends SQLiteOpenHelper {
 
     public void setLang(String l) { prefs.edit().putString("lang", l).apply(); }
 
+    // ---------- Diagnostics (what the reader last saw) ----------
+    public void setDiag(String key, String value) { prefs.edit().putString("diag:" + key, value).apply(); }
+
+    public String diag(String key) { return prefs.getString("diag:" + key, ""); }
+
     public boolean headingHomeNow() { return prefs.getBoolean("headingHomeNow", false); }
 
     public void setHeadingHomeNow(boolean on) { prefs.edit().putBoolean("headingHomeNow", on).apply(); }

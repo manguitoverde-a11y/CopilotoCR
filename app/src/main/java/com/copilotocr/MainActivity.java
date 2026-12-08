@@ -641,6 +641,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        // Diagnostics: what the reader last saw
+        TextView dc = caps(content, "Diagnóstico");
+        dc.setPadding(0, dp(28), 0, 0);
+        LinearLayout dg = card(content, SURFACE, LINE);
+        String[][] rows = {{"Lector conectado", store.diag("connected")}, {"Última lectura de Uber", store.diag("seen")},
+                {"Última oferta leída", store.diag("offer")}, {"Último error", store.diag("error")}};
+        for (String[] r : rows) {
+            text(dg, r[0], 12, SUB, REG).setPadding(0, dp(6), 0, 0);
+            TextView v = text(dg, r[1].isEmpty() ? "—" : r[1], 13, TXT, Typeface.MONOSPACE);
+            v.setTextIsSelectable(true);
+        }
+
         // Learning mode (tunes Uber alert-zone detection)
         TextView lc = caps(content, t("learning"));
         lc.setPadding(0, dp(28), 0, 0);

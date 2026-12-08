@@ -74,9 +74,29 @@ public class OfferService extends AccessibilityService {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         store = new Store(this);
         KeepAlive.scheduleWatchdog(this);
+        store.setDiag("connected", stamp());
     }
 
+    private static String stamp() {
+        return new java.text.SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(new java.util.Date());
+    }
+
+    private long lastSeenDiag;
+
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            handle(event);
+        } catch (Throwable t) {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                t.printStackTrace(new java.io.PrintWriter(sw));
+                String trace = sw.toString();
+                store.setDiag("error", stamp() + " " + trace.substring(0, Math.min(600, trace.length())));
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void handle(AccessibilityEvent event) {
         if (event != null) maybeShowPill(event);
         long now = SystemClock.uptimeMillis();
         if (now - lastRun < MIN_INTERVAL_MS) return;
@@ -99,6 +119,10 @@ public class OfferService extends AccessibilityService {
             }
         } catch (Exception ignored) {}
         if (items.isEmpty()) return;
+        if (now - lastSeenDiag > 2000) {
+            lastSeenDiag = now;
+            store.setDiag("seen", stamp() + " · " + items.size());
+        }
 
         List<String> texts = new ArrayList<>();
         for (Item it : items) texts.add(it.text);
@@ -113,6 +137,7 @@ public class OfferService extends AccessibilityService {
         handler.removeCallbacks(hideRunnable);
         if (offer.signature().equals(lastSignature) && card != null) return;
         lastSignature = offer.signature();
+        store.setDiag("offer", stamp() + " · " + Text.crc(offer.fare) + " · " + offer.totalMin + " min");
 
         Profile profile = store.profile();
         boolean goal = store.goalReachedToday(profile);
