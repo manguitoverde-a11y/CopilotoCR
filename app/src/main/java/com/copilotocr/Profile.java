@@ -21,6 +21,8 @@ public class Profile {
     public double targetPerHour = 5000;
     /** Net per hour at or above target × this = "excellent" (rainbow card). */
     public double excellentFactor = 1.5;
+    /** Also rainbow: a trip above the hourly goal that keeps at least this share of the daily goal. */
+    public double chunkFraction = 0.10;
     /** Daily earnings goal; when reached, heading-home mode switches on by itself. */
     public double dailyGoal = 30000;
     /** Saves how Uber builds each offer card, to tune detection. Off by default. */

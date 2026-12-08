@@ -118,6 +118,49 @@ public class LogicTest {
         assertFalse(OfferParser.consistent(lost));
     }
 
+    @Test public void rainbowIsForYourGoalsTopIsForTheMarket() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.energyPrice = 350; p.maintPerKm = 35; p.targetPerHour = 5000; p.dailyGoal = 30000;
+        // The driver's example: ~30 min, ₡4.000, 10 km → keeps ~₡3.100 at ~₡6.200/h: above goal + big chunk = rainbow
+        Offer big = offer(4000, 30, 10, 0);
+        Evaluation e = Evaluation.of(big, p, null, 10, false);
+        assertEquals(Evaluation.EXCELLENT, e.verdict);
+        // Short trip at a good rate: green, not rainbow
+        Offer small = offer(1500, 10, 4, 0);
+        assertEquals(Evaluation.GOOD, Evaluation.of(small, p, null, 10, false).verdict);
+        // Surge alone no longer makes a rainbow
+        Offer surge = offer(1500, 10, 4, 250);
+        assertEquals(Evaluation.GOOD, Evaluation.of(surge, p, null, 10, false).verdict);
+        // Top: ₡/km against the market (research bar ₡350/km until 100 offers are learned)
+        assertTrue(e.top);                                    // ₡400/km beats the ₡350 research bar
+        Evaluation t = Evaluation.of(offer(4000, 30, 10, 0), p, null, 10, false, 350);
+        assertTrue(t.top);
+        assertFalse(Evaluation.of(offer(1768, 19, 7.9, 0), p, null, 10, false, 350).top);
+    }
+
+    @Test public void marketLearnsFromOffers() {
+        List<double[]> few = new ArrayList<>();
+        for (int i = 0; i < 20; i++) few.add(new double[]{250, 10});
+        assertEquals(Market.RESEARCH_TOP_PER_KM, Market.topPerKm(few, 10), 0.01);
+        List<double[]> many = new ArrayList<>();
+        for (int i = 0; i < 120; i++) many.add(new double[]{200 + i, 10}); // morning offers 200..319 ₡/km
+        double bar = Market.topPerKm(many, 10);
+        assertTrue(bar > 300 && bar < 320);                    // the best 10%
+        List<Double> nph = new ArrayList<>();
+        for (int i = 0; i < 60; i++) nph.add(2000.0 + i * 50);  // 2.000 .. 4.950 ₡/h
+        Market.GoalAdvice a = Market.advice(nph, 5000);
+        assertEquals(0, a.pctReaching);
+        assertEquals(4000, a.suggested, 0.01);                 // best 25% reach ~₡4.000/h
+        assertNull(Market.advice(nph.subList(0, 10), 5000));
+    }
+
+    private static Offer offer(double fare, int min, double km, double boost) {
+        Offer o = new Offer();
+        o.fare = fare; o.totalMin = min; o.totalKm = km; o.boost = boost;
+        o.pickupKm = km * 0.2; o.tripKm = km * 0.8; o.pickupMin = min / 5; o.tripMin = min - min / 5;
+        return o;
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }
@@ -127,8 +170,8 @@ public class LogicTest {
         Profile gas = en(Profile.defaults(Profile.GASOLINE));
         assertEquals(Evaluation.GOOD, Evaluation.of(noBoost(), ev, Collections.emptyList(), 12).verdict);      // ~5.600/h
         assertEquals(Evaluation.MARGINAL, Evaluation.of(noBoost(), gas, Collections.emptyList(), 12).verdict); // ~4.500/h
-        // Good + Uber surge = excellent (rainbow)
-        assertEquals(Evaluation.EXCELLENT, Evaluation.of(sample(), ev, Collections.emptyList(), 12).verdict);
+        // Surge alone doesn't make a rainbow any more (it is already in the fare)
+        assertNotEquals(Evaluation.EXCELLENT, Evaluation.of(sample(), en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12).verdict);
         // 1.5x the goal without surge = excellent too
         ev.targetPerHour = 3500;
         assertEquals(Evaluation.EXCELLENT, Evaluation.of(noBoost(), ev, Collections.emptyList(), 12).verdict);
@@ -250,6 +293,7 @@ public class LogicTest {
         assertTrue(es.headline().startsWith("BUENO"));
         assertEquals("recogida lejos", es.sideNote());
         p.lang = I18n.PT;
+        p.targetPerHour = 3000;
         assertTrue(Evaluation.of(sample(), p, Collections.emptyList(), 12).headline().startsWith("EXCELENTE"));
         Offer o = noBoost();
         o.cash = true;

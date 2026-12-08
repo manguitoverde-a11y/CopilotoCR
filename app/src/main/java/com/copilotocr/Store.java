@@ -60,6 +60,7 @@ public class Store extends SQLiteOpenHelper {
         p.dailyGoal = d("dailyGoal", p.dailyGoal);
         p.learningMode = prefs.getBoolean("learningMode", false);
         p.showBubble = prefs.getBoolean("showBubble", true);
+        p.chunkFraction = d("chunkFraction", p.chunkFraction);
         return p;
     }
 
@@ -73,7 +74,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
                 .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode)
-                .putBoolean("showBubble", p.showBubble)
+                .putBoolean("showBubble", p.showBubble).putFloat("chunkFraction", (float) p.chunkFraction)
                 .putBoolean("configured", true).apply();
     }
 
@@ -140,6 +141,30 @@ public class Store extends SQLiteOpenHelper {
         v.put("net", e.net); v.put("net_per_hour", e.netPerHour);
         v.put("verdict", e.verdict); v.put("risk", e.risk); v.put("risk_text", String.join("; ", e.riskLines));
         return getWritableDatabase().insert("offers", null, v);
+    }
+
+    /** {farePerKm, hourOfDay} of the last offers, for the market "top" bar. */
+    public List<double[]> marketHistory() {
+        List<double[]> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT fare, total_km, ts FROM offers WHERE total_km > 0 ORDER BY ts DESC LIMIT 600", null)) {
+            Calendar cal = Calendar.getInstance();
+            while (c.moveToNext()) {
+                cal.setTimeInMillis(c.getLong(2));
+                out.add(new double[]{c.getDouble(0) / c.getDouble(1), cal.get(Calendar.HOUR_OF_DAY)});
+            }
+        }
+        return out;
+    }
+
+    /** Net ₡/h of the last offers seen, for settings advice. */
+    public List<Double> recentNetPerHour() {
+        List<Double> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT net_per_hour FROM offers ORDER BY ts DESC LIMIT 300", null)) {
+            while (c.moveToNext()) out.add(c.getDouble(0));
+        }
+        return out;
     }
 
     /** The driver took this offer (detected when Uber moves on to the trip screens). */

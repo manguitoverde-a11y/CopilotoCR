@@ -221,7 +221,8 @@ public class OfferService extends AccessibilityService {
 
         Profile profile = store.profile();
         boolean goal = store.goalReachedToday(profile);
-        Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal);
+        try { topBar = Market.topPerKm(store.marketHistory(), hourNow()); } catch (Exception ex) { topBar = Market.RESEARCH_TOP_PER_KM; }
+        Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal, topBar);
         current = e;
         anchorTop = uberCardTop(items, offer);
         show(e);
@@ -233,6 +234,9 @@ public class OfferService extends AccessibilityService {
         if (e.headingHome) computeHomeDelta(e, profile);
         return true;
     }
+
+    /** ₡/km for a "top" offer right now (research value until enough offers are learned). */
+    private double topBar = Market.RESEARCH_TOP_PER_KM;
 
     /** Where Uber's offer card starts on screen (top of its product/fare line), or -1 if unknown. */
     private int anchorTop = -1;
@@ -524,7 +528,7 @@ public class OfferService extends AccessibilityService {
                             offer.uberAlertPickup |= ap;
                             offer.uberAlertDropoff |= ad;
                             if (sig.equals(lastSignature) && card != null) {
-                                Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal);
+                                Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal, topBar);
                                 current = e;
                                 show(e);
                                 speak(e.spoken(profile.voiceMode), profile.lang);
@@ -681,9 +685,13 @@ public class OfferService extends AccessibilityService {
                     : Evaluation.GOOD.equals(e.verdict) ? R.drawable.ic_check_circle
                     : Evaluation.MARGINAL.equals(e.verdict) ? R.drawable.ic_minus_circle : R.drawable.ic_x_circle;
             row.addView(icon(ic, homeMode ? MINT : accent, 22));
+            LinearLayout amountBox = new LinearLayout(this);
+            amountBox.setGravity(Gravity.CENTER_VERTICAL);
             TextView amount = text(Text.crc(e.net), 30, TXT, true);
             amount.setPadding(dp(10), 0, 0, 0);
-            row.addView(amount, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            amountBox.addView(amount);
+            if (e.top) amountBox.addView(topPill(e.lang));
+            row.addView(amountBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             LinearLayout right = new LinearLayout(this);
             right.setOrientation(LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
@@ -779,6 +787,19 @@ public class OfferService extends AccessibilityService {
         lp.x = dp(6);
         lp.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.24f);
         try { wm.addView(box, lp); bubble = box; bubbleIcon = iv; bubbleColor = color; } catch (Exception ignored) {}
+    }
+
+    /** Gold "TOP" tag: a good deal by market standards, whatever the driver's settings. */
+    private View topPill(String lang) {
+        TextView tv = text(I18n.t(lang, "top"), 11, 0xFF1A1405, true);
+        tv.setLetterSpacing(0.12f);
+        tv.setPadding(dp(7), dp(2), dp(7), dp(2));
+        tv.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFDE68A, 0xFFF59E0B}));
+        ((GradientDrawable) tv.getBackground()).setCornerRadius(dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(8);
+        tv.setLayoutParams(lp);
+        return tv;
     }
 
     /** Progress bar: the white mark is the hourly goal (at 50%); a full bar is twice the goal. */

@@ -3,7 +3,9 @@
 ## Done
 - Offer reader (Uber Driver, Costa Rica card), net earnings after energy/maintenance/fixed costs
 - Compact card: what you keep, goal bar (white mark = hourly goal), one key note, rider line
-- Tiers: excellent (rainbow: ≥1.5× goal or good + surge), good, marginal, bad; danger = red
+- Tiers: excellent (rainbow, for YOUR goals: ≥1.5× hourly goal, or above it while keeping ≥10% of the daily goal; surge alone no longer counts), good, marginal, bad; danger = red
+- TOP badge (gold): good deal by market standards whatever the settings — ₡350/km research bar, then the best 10% of your own offers by time of day after 100 offers
+- Goal advice in Reglas from your own offers (% that reach the goal, median ₡/h, a reachable goal)
 - Cash = hard red (switchable)
 - Daily goal; when reached, heading-home switches on and cards show "X km closer/further from home"
 - Uber "Zonas de alerta": warning-icon label + brown/orange address colour check (Android 11+)

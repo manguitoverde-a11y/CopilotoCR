@@ -186,6 +186,23 @@ public final class I18n {
         put("copy", "Copiar comando", "Copy command", "Copiar comando");
         put("copied", "Copiado", "Copied", "Copiado");
         put("ready", "Listo", "Done", "Pronto");
+        put("top", "TOP", "TOP", "TOP");
+        put("chunk", "Viaje grande", "Big trip", "Viagem grande");
+        put("chunk_hint", "Arcoíris también si supera tu meta por hora y te deja este % de la meta diaria.",
+                "Rainbow too if it beats your hourly goal and keeps this % of your daily goal.",
+                "Arco-íris também se passar da meta por hora e render esta % da meta diária.");
+        put("advice", "De tus últimas {0} ofertas, {1}% alcanzan esta meta. La mitad paga {2}/h o más.",
+                "Of your last {0} offers, {1}% reach this goal. Half pay {2}/h or more.",
+                "Das suas últimas {0} ofertas, {1}% atingem esta meta. Metade paga {2}/h ou mais.");
+        put("advice_suggest", "Casi ninguna llega: una meta de {0}/h sería alcanzable.",
+                "Almost none get there: a goal of {0}/h would be reachable.",
+                "Quase nenhuma chega lá: uma meta de {0}/h seria alcançável.");
+        put("top_hint_research", "TOP = paga {0}/km o más (alto en Costa Rica). Se ajusta solo tras 100 ofertas.",
+                "TOP = pays {0}/km or more (high for Costa Rica). Adjusts itself after 100 offers.",
+                "TOP = paga {0}/km ou mais (alto na Costa Rica). Ajusta sozinho após 100 ofertas.");
+        put("top_hint_learned", "TOP = el mejor 10% de tus ofertas a esta hora: {0}/km o más.",
+                "TOP = the best 10% of your offers at this time of day: {0}/km or more.",
+                "TOP = os melhores 10% das suas ofertas neste horário: {0}/km ou mais.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

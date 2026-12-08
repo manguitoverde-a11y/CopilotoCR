@@ -810,7 +810,24 @@ public class MainActivity extends Activity {
         LinearLayout goals = card(content, SURFACE, LINE);
         goals.setPadding(dp(16), dp(4), dp(16), dp(4));
         EditText daily = unitRow(goals, t("daily_goal").replace(", ₡", ""), fmt(draft.dailyGoal), "₡", false);
-        EditText hourly = unitRow(goals, t("goal_hour"), fmt(draft.targetPerHour), "₡/h", true);
+        EditText hourly = unitRow(goals, t("goal_hour"), fmt(draft.targetPerHour), "₡/h", false);
+        EditText chunk = unitRow(goals, t("chunk"), fmt(Math.round(draft.chunkFraction * 100)), "%", true);
+        text(content, t("chunk_hint"), 12, SUB, REG).setPadding(dp(4), dp(8), dp(4), 0);
+        // What the driver's own offers say about the hourly goal
+        try {
+            Market.GoalAdvice adv = Market.advice(store.recentNetPerHour(), draft.targetPerHour);
+            if (adv != null) {
+                TextView at = text(content, t("advice", adv.offers, adv.pctReaching, Text.crc(adv.median)), 13, TXT, REG);
+                at.setPadding(dp(4), dp(10), dp(4), 0);
+                at.setLineSpacing(0, 1.25f);
+                if (adv.suggested > 0) text(content, t("advice_suggest", Text.crc(adv.suggested)), 13, AMBER, REG).setPadding(dp(4), dp(4), dp(4), 0);
+            }
+            java.util.List<double[]> hist = store.marketHistory();
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            String bar = Text.crc(Market.topPerKm(hist, hour));
+            TextView th = text(content, Market.learned(hist) ? t("top_hint_learned", bar) : t("top_hint_research", bar), 12, 0xFFF59E0B, REG);
+            th.setPadding(dp(4), dp(8), dp(4), 0);
+        } catch (Exception ignored) {}
 
         caps(content, t("heading_off")).setPadding(0, dp(22), 0, 0);
         LinearLayout home = card(content, SURFACE, LINE);
@@ -867,6 +884,7 @@ public class MainActivity extends Activity {
         primary(content, t("save"), v -> {
             draft.dailyGoal = Math.max(0, val(daily, 30000));
             draft.targetPerHour = Math.max(1, val(hourly, 5000));
+            draft.chunkFraction = Math.max(0.02, Math.min(0.5, val(chunk, 10) / 100.0));
             draft.homeTerms = homeTerms.getText().toString().trim();
             int a = (int) val(after, -1);
             draft.headingHomeAfter = a >= 0 && a <= 23 ? a : -1;

@@ -18,6 +18,9 @@ public class Evaluation {
     public String verdict = BAD;
     public String risk = RISK_NONE;
     public boolean headingHome;
+    /** Good deal by market standards (₡ per km), whatever the driver's settings. */
+    public boolean top;
+    public double farePerKm, topPerKm = Market.RESEARCH_TOP_PER_KM;
     /** Km closer to home (+) or further (−) after this trip; null = unknown. Filled in later by geocoding. */
     public Double homeDeltaKm;
     public final List<String> riskLines = new ArrayList<>();
@@ -37,8 +40,15 @@ public class Evaluation {
         return of(o, p, zones, hour, false);
     }
 
-    /** @param goalReached today's earnings goal is met: heading-home mode switches on by itself. */
     public static Evaluation of(Offer o, Profile p, List<Zone> zones, int hour, boolean goalReached) {
+        return of(o, p, zones, hour, goalReached, Market.RESEARCH_TOP_PER_KM);
+    }
+
+    /**
+     * @param goalReached today's earnings goal is met: heading-home mode switches on by itself.
+     * @param topPerKm    ₡/km that makes an offer "top" (research value, or learned from past offers)
+     */
+    public static Evaluation of(Offer o, Profile p, List<Zone> zones, int hour, boolean goalReached, double topPerKm) {
         Evaluation e = new Evaluation();
         e.offer = o;
         e.lang = p.lang;
@@ -57,8 +67,16 @@ public class Evaluation {
         if (e.netPerHour >= p.targetPerHour) e.verdict = GOOD;
         else if (e.netPerHour >= p.targetPerHour * p.marginalFraction) e.verdict = MARGINAL;
         else e.verdict = BAD;
-        if (e.netPerHour >= p.targetPerHour * p.excellentFactor || (GOOD.equals(e.verdict) && o.boost > 0))
+        // Rainbow = great for YOUR goals: well above the hourly goal, or above it while keeping a big chunk
+        // of the day's goal (a long trip that pays well beats a short one plus the wait for the next).
+        // Surge alone doesn't count: it is already inside the fare.
+        boolean bigChunk = p.dailyGoal > 0 && e.net >= p.chunkFraction * p.dailyGoal;
+        if (e.netPerHour >= p.targetPerHour * p.excellentFactor || (GOOD.equals(e.verdict) && bigChunk))
             e.verdict = EXCELLENT;
+        // Top = great by market standards, whatever the settings
+        e.farePerKm = Market.perKm(o);
+        e.topPerKm = topPerKm;
+        e.top = e.farePerKm >= topPerKm;
 
         if (o.boost > 0) e.note(e.t("boost_short", Text.crc(o.boost)));
         if (e.pickupShare >= 0.5 && o.pickupKm >= 2) e.note(e.t("pickup_far"));
@@ -130,6 +148,7 @@ public class Evaluation {
         }
         // Danger never shows the rainbow
         if (RISK_DANGER.equals(e.risk) && EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
+        if (RISK_DANGER.equals(e.risk) || (o.cash && p.avoidCash)) e.top = false;
         return e;
     }
 
