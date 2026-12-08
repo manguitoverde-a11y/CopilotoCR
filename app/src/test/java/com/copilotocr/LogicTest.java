@@ -161,6 +161,25 @@ public class LogicTest {
         return o;
     }
 
+    @Test public void areasRankWherePaysBest() {
+        assertEquals("PAVAS - SAN JOSE", Areas.key("C. Alexander Humboldt, PAVAS - SAN JOSE"));
+        assertEquals("SAN RAFAEL - ESCAZU", Areas.key("MULTIPLAZA ESCAZU -SAN RAFAEL - ESCAZU"));
+        assertEquals("ALAJUELITA", Areas.key("ALAJUELITA"));
+        List<Areas.Row> rows = new ArrayList<>();
+        for (int i = 0; i < 4; i++) rows.add(new Areas.Row("Av. 35, PAVAS - SAN JOSE", 1768, 7.9, 10));      // ~224/km
+        for (int i = 0; i < 3; i++) rows.add(new Areas.Row("Calle 2, ALAJUELA - ALAJUELA", 4000, 10, 8));    // 400/km
+        rows.add(new Areas.Row("SAN FELIPE - ALAJUELITA", 9000, 10, 9));                                       // one lucky offer
+        rows.add(new Areas.Row("CENTRO - HEREDIA", 3000, 10, 20));                                             // night
+        List<Areas.Area> morning = Areas.aggregate(rows, Areas.MORNING, 350);
+        assertEquals("ALAJUELA - ALAJUELA", morning.get(0).key);
+        assertEquals(3, morning.get(0).top);
+        assertEquals("SAN FELIPE - ALAJUELITA", morning.get(morning.size() - 1).key); // too few to rank: last
+        assertEquals(0, Areas.tier(morning.get(morning.size() - 1), 350, 250));
+        assertEquals(3, Areas.tier(morning.get(0), 350, 250));
+        for (Areas.Area a : morning) assertNotEquals("CENTRO - HEREDIA", a.key);
+        assertEquals(4, Areas.aggregate(rows, Areas.ALL, 350).size());
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }

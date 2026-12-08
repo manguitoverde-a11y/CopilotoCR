@@ -157,6 +157,22 @@ public class Store extends SQLiteOpenHelper {
         return out;
     }
 
+    /** Pickup area, fare, km and hour of the last 30 days of offers, for the "where it pays" map. */
+    public List<Areas.Row> areaRows() {
+        List<Areas.Row> out = new ArrayList<>();
+        long since = System.currentTimeMillis() - 30L * 24 * 3600 * 1000;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT pickup_loc, fare, total_km, ts FROM offers WHERE ts >= ? ORDER BY ts DESC LIMIT 2000",
+                new String[]{String.valueOf(since)})) {
+            Calendar cal = Calendar.getInstance();
+            while (c.moveToNext()) {
+                cal.setTimeInMillis(c.getLong(3));
+                out.add(new Areas.Row(c.getString(0), c.getDouble(1), c.getDouble(2), cal.get(Calendar.HOUR_OF_DAY)));
+            }
+        }
+        return out;
+    }
+
     /** Net ₡/h of the last offers seen, for settings advice. */
     public List<Double> recentNetPerHour() {
         List<Double> out = new ArrayList<>();

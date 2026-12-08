@@ -203,6 +203,24 @@ public final class I18n {
         put("top_hint_learned", "TOP = el mejor 10% de tus ofertas a esta hora: {0}/km o más.",
                 "TOP = the best 10% of your offers at this time of day: {0}/km or more.",
                 "TOP = os melhores 10% das suas ofertas neste horário: {0}/km ou mais.");
+        put("map_title", "Dónde pagan mejor", "Where it pays best", "Onde paga melhor");
+        put("map_sub", "Dónde empiezan tus ofertas y cuánto pagan por km.", "Where your offers start and what they pay per km.", "Onde suas ofertas começam e quanto pagam por km.");
+        put("map_empty", "Aún no hay ofertas. Conduce con Copiloto activo y este mapa se llena solo.",
+                "No offers yet. Drive with Copiloto on and this map fills itself.",
+                "Ainda não há ofertas. Dirija com o Copiloto ativo e este mapa se preenche sozinho.");
+        put("p_all", "Todo", "All", "Tudo");
+        put("p_morning", "Mañana", "Morning", "Manhã");
+        put("p_afternoon", "Tarde", "Afternoon", "Tarde");
+        put("p_night", "Noche", "Night", "Noite");
+        put("legend_top", "TOP", "TOP", "TOP");
+        put("legend_above", "Sobre lo normal", "Above typical", "Acima do normal");
+        put("legend_below", "Bajo lo normal", "Below typical", "Abaixo do normal");
+        put("legend_few", "Pocas ofertas", "Few offers", "Poucas ofertas");
+        put("map_based", "{0} ofertas · últimos 30 días · normal: {1}/km", "{0} offers · last 30 days · typical: {1}/km", "{0} ofertas · últimos 30 dias · normal: {1}/km");
+        put("area_line", "{0}/km · {1} ofertas", "{0}/km · {1} offers", "{0}/km · {1} ofertas");
+        put("area_top", " · {0} TOP", " · {0} TOP", " · {0} TOP");
+        put("best_areas", "Mejores zonas", "Best areas", "Melhores zonas");
+        put("map_locating", "Ubicando zonas…", "Placing areas…", "Localizando zonas…");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

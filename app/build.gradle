@@ -48,5 +48,7 @@ android {
 dependencies {
     // On-device text recognition (Latin), used when Uber hides its offer card from accessibility
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // "Where it pays best" map: OpenStreetMap tiles, no API key
+    implementation 'org.osmdroid:osmdroid-android:6.1.20'
     testImplementation 'junit:junit:4.13.2'
 }

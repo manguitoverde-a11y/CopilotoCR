@@ -30,3 +30,4 @@
 - Weekly report: best hours, best areas, totals.
 - Charging/fuel log to replace estimated costs with real ones.
 - Adjustable card size.
+- (Done) "Dónde pagan mejor": OpenStreetMap of pickup areas coloured by ₡/km (TOP / above / below typical), by time of day, ranked list.

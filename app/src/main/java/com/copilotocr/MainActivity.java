@@ -40,7 +40,9 @@ public class MainActivity extends Activity {
             REG = Typeface.create("sans-serif", Typeface.NORMAL),
             MED = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final String HOME = "home", SETUP = "setup", VEHICLE = "vehicle", ZONES = "zones",
-            RULES = "rules", HISTORY = "history";
+            RULES = "rules", HISTORY = "history", MAP = "map";
+    private org.osmdroid.views.MapView mapView;
+    private int mapPeriod = Areas.ALL;
     private static final int NUM = InputType.TYPE_CLASS_NUMBER, DEC = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
             CAPS = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, PLAIN = InputType.TYPE_CLASS_TEXT;
 
@@ -100,6 +102,7 @@ public class MainActivity extends Activity {
 
     private void show(String p) {
         page = p;
+        if (mapView != null) { try { mapView.onDetach(); } catch (Exception ignored) {} mapView = null; }
         if (draft == null) draft = store.profile();
         content.removeAllViews();
         switch (p) {
@@ -108,6 +111,7 @@ public class MainActivity extends Activity {
             case ZONES: zones(); break;
             case RULES: rules(); break;
             case HISTORY: history(); break;
+            case MAP: mapPage(); break;
             default: home(); break;
         }
         scroll.scrollTo(0, 0);
@@ -459,6 +463,21 @@ public class MainActivity extends Activity {
         content.addView(r2);
         tile(r2, R.drawable.ic_sliders, t("tile_rules"), draft.avoidCash ? t("tile_rules_sub_cash") : t("tile_rules_sub"), true, v -> navigate(RULES));
         tile(r2, R.drawable.ic_clock, t("tile_history"), t("tile_history_sub"), false, v -> navigate(HISTORY));
+
+        // Where it pays best
+        LinearLayout mr = hrow(content);
+        mr.setPadding(dp(14), dp(14), dp(14), dp(14));
+        mr.setBackground(shape(SURFACE, 14, LINE));
+        ((LinearLayout.LayoutParams) mr.getLayoutParams()).topMargin = dp(12);
+        icon(mr, R.drawable.ic_pin, 0xFFF59E0B, 20);
+        LinearLayout mc = new LinearLayout(this);
+        mc.setOrientation(LinearLayout.VERTICAL);
+        mc.setPadding(dp(10), 0, 0, 0);
+        mr.addView(mc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(mc, t("map_title"), 15, TXT, MED);
+        text(mc, t("map_sub"), 12, SUB, REG);
+        icon(mr, R.drawable.ic_chevron, SUB, 16);
+        mr.setOnClickListener(v -> navigate(MAP));
 
         // Stay on
         boolean ok = keepAliveOk();
@@ -1023,6 +1042,119 @@ public class MainActivity extends Activity {
             show(ZONES);
         });
         b.show();
+    }
+
+    // ===================== WHERE IT PAYS BEST =====================
+    private static final int GOLD = 0xFFF59E0B;
+
+    private int tierColor(int tier) {
+        return tier == 3 ? GOLD : tier == 2 ? MINT : tier == 1 ? 0xFF8B93A1 : 0xFF4B5563;
+    }
+
+    private void mapPage() {
+        backHeader(t("map_title"), t("map_sub"));
+        List<Areas.Row> rows = store.areaRows();
+        if (rows.isEmpty()) {
+            text(content, t("map_empty"), 16, SUB, LIGHT).setPadding(0, dp(24), 0, 0);
+            return;
+        }
+        segmented(content, new String[]{t("p_all"), t("p_morning"), t("p_afternoon"), t("p_night")}, mapPeriod + 1, i -> {
+            mapPeriod = i - 1;
+            show(MAP);
+        });
+        int hour = mapPeriod == Areas.MORNING ? 8 : mapPeriod == Areas.AFTERNOON ? 15 : mapPeriod == Areas.NIGHT ? 20
+                : java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        double top = Market.topPerKm(store.marketHistory(), hour);
+        double typical = Areas.typicalPerKm(rows, mapPeriod);
+        List<Areas.Area> areas = Areas.aggregate(rows, mapPeriod, top);
+        int n = 0;
+        for (Areas.Area a : areas) n += a.offers;
+
+        // Map (OpenStreetMap, no API key), dark to match the app
+        org.osmdroid.config.IConfigurationProvider cfg = org.osmdroid.config.Configuration.getInstance();
+        cfg.setUserAgentValue("CopilotoCR/" + versionName());
+        cfg.setOsmdroidBasePath(new java.io.File(getCacheDir(), "osmdroid"));
+        cfg.setOsmdroidTileCache(new java.io.File(getCacheDir(), "osmdroid/tiles"));
+        org.osmdroid.views.MapView map = new org.osmdroid.views.MapView(this);
+        map.setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK);
+        map.setMultiTouchControls(true);
+        map.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
+        map.getOverlayManager().getTilesOverlay().setColorFilter(org.osmdroid.views.overlay.TilesOverlay.INVERTED_COLORS);
+        map.getController().setZoom(11.5);
+        map.getController().setCenter(new org.osmdroid.util.GeoPoint(9.985, -84.17)); // Alajuela – San José
+        map.setOnTouchListener((v, ev) -> { v.getParent().requestDisallowInterceptTouchEvent(true); return false; });
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
+        holder.setBackground(shape(SURFACE, 16, LINE));
+        holder.setClipToOutline(true);
+        holder.addView(map);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(340));
+        hp.topMargin = dp(12);
+        content.addView(holder, hp);
+        mapView = map;
+        TextView locating = text(content, t("map_locating"), 12, SUB, REG);
+        locating.setPadding(dp(4), dp(6), 0, 0);
+
+        // Legend
+        LinearLayout lg = hrow(content);
+        lg.setPadding(dp(2), dp(10), 0, 0);
+        String[] names = {t("legend_top"), t("legend_above"), t("legend_below"), t("legend_few")};
+        int[] tiers = {3, 2, 1, 0};
+        for (int i = 0; i < 4; i++) {
+            View dot = new View(this);
+            dot.setBackground(shape(tierColor(tiers[i]), 5, 0));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(10), dp(10));
+            dlp.rightMargin = dp(5);
+            lg.addView(dot, dlp);
+            TextView lt = text(lg, names[i], 12, SUB, REG);
+            lt.setPadding(0, 0, dp(12), 0);
+        }
+        text(content, t("map_based", n, Text.crc(typical)), 12, MUTED, REG).setPadding(dp(4), dp(6), 0, 0);
+
+        // Ranked list
+        caps(content, t("best_areas")).setPadding(0, dp(22), 0, 0);
+        LinearLayout list = card(content, SURFACE, LINE);
+        list.setPadding(dp(16), dp(4), dp(16), dp(4));
+        int shown = 0;
+        for (Areas.Area a : areas) {
+            if (shown >= 8) break;
+            shown++;
+            LinearLayout r = hrow(list);
+            r.setPadding(0, dp(12), 0, dp(12));
+            View dot = new View(this);
+            dot.setBackground(shape(tierColor(Areas.tier(a, top, typical)), 6, 0));
+            r.addView(dot, new LinearLayout.LayoutParams(dp(12), dp(12)));
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(dp(12), 0, 0, 0);
+            r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            text(col, a.key, 15, TXT, MED);
+            String line = t("area_line", Text.crc(a.perKm()), a.offers) + (a.top > 0 ? t("area_top", a.top) : "");
+            text(col, line, 12, a.top > 0 ? GOLD : SUB, REG);
+        }
+
+        // Place the areas on the map in the background (geocoding is cached on the phone)
+        final List<Areas.Area> place = new java.util.ArrayList<>(areas.subList(0, Math.min(40, areas.size())));
+        final double fTop = top, fTypical = typical;
+        new Thread(() -> {
+            for (Areas.Area a : place) {
+                double[] pt = Geo.point(this, store, a.key);
+                if (pt == null) continue;
+                runOnUiThread(() -> {
+                    if (mapView != map) return;
+                    int c = tierColor(Areas.tier(a, fTop, fTypical));
+                    double radius = Math.min(1400, 350 + 120 * Math.sqrt(a.offers));
+                    org.osmdroid.views.overlay.Polygon circle = new org.osmdroid.views.overlay.Polygon(map);
+                    circle.setPoints(org.osmdroid.views.overlay.Polygon.pointsAsCircle(new org.osmdroid.util.GeoPoint(pt[0], pt[1]), radius));
+                    circle.getFillPaint().setColor((c & 0x00FFFFFF) | 0x66000000);
+                    circle.getOutlinePaint().setColor(c);
+                    circle.getOutlinePaint().setStrokeWidth(dp(1.5f));
+                    circle.setInfoWindow(null);
+                    map.getOverlays().add(circle);
+                    map.invalidate();
+                });
+            }
+            runOnUiThread(() -> { if (mapView == map) locating.setVisibility(View.GONE); });
+        }).start();
     }
 
     // ===================== HISTORY =====================
