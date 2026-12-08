@@ -2,7 +2,11 @@ package com.copilotocr;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -15,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,14 +30,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-/** Simple, visual, dark UI: a home screen with big tiles and one page per topic. No libraries. */
+/** Minimal, elegant dark UI: one hero number, quiet lists, a single mint accent. No libraries. */
 public class MainActivity extends Activity {
-    private static final int BG = 0xFF121418, CARD = 0xFF1E2228, CARD2 = 0xFF2C323A, TXT = 0xFFFFFFFF, SUB = 0xFF9AA3AD,
-            GREEN = 0xFF1B7F3B, LIGHT_GREEN = 0xFF4CD083, RED = 0xFFB00020, ACCENT = 0xFF2E9D6B,
-            DANGER_CARD = 0xFF40181F, CAUTION_CARD = 0xFF40310F;
-    private static final String HOME = "home", VEHICLE = "vehicle", ZONES = "zones", RULES = "rules", HISTORY = "history";
+    // Palette
+    private static final int BG = 0xFF0E0F11, SURFACE = 0xFF16181B, SURFACE2 = 0xFF1F2226, LINE = 0xFF272A2F,
+            TXT = 0xFFF2F3F5, SUB = 0xFF8A9099, MINT = 0xFF3DDC97, AMBER = 0xFFF5B84B, ROSE = 0xFFFF6B6B,
+            ON_MINT = 0xFF0E0F11;
+    private static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL),
+            REG = Typeface.create("sans-serif", Typeface.NORMAL),
+            MED = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
+    private static final String HOME = "home", VEHICLE = "vehicle", ZONES = "zones", RULES = "rules",
+            HISTORY = "history", KEEP = "keep";
     private static final int NUM = InputType.TYPE_CLASS_NUMBER, DEC = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
-            TEXT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
+            CAPS = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, PLAIN = InputType.TYPE_CLASS_TEXT;
 
     private Store store;
     private ScrollView scroll;
@@ -43,18 +54,22 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setBackgroundColor(BG);
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(20), dp(16), dp(40));
+        content.setPadding(dp(22), dp(28), dp(22), dp(48));
         scroll.addView(content);
         setContentView(scroll);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        KeepAlive.repair(this);
+        KeepAlive.scheduleWatchdog(this);
         show(page);
     }
 
@@ -79,109 +94,178 @@ public class MainActivity extends Activity {
             case ZONES: zones(); break;
             case RULES: rules(); break;
             case HISTORY: history(); break;
+            case KEEP: keepAlive(); break;
             default: home(); break;
         }
         scroll.scrollTo(0, 0);
     }
 
-    // =============== building blocks ===============
+    // ===================== building blocks =====================
     private int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    private GradientDrawable round(int color, float radius) {
+    private GradientDrawable shape(int fill, float radius, int stroke) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
+        g.setColor(fill);
         g.setCornerRadius(dp(radius));
+        if (stroke != 0) g.setStroke(Math.max(1, dp(1)), stroke);
         return g;
     }
 
-    private TextView label(ViewGroup parent, String s, float sp, int color, boolean bold) {
+    private TextView text(ViewGroup parent, String s, float sp, int color, Typeface tf) {
         TextView tv = new TextView(this);
         tv.setText(s);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         tv.setTextColor(color);
-        if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTypeface(tf);
         parent.addView(tv);
         return tv;
     }
 
-    private LinearLayout card(ViewGroup parent, int color) {
+    /** Small spaced-out section label. */
+    private TextView caps(ViewGroup parent, String s) {
+        TextView tv = text(parent, s.toUpperCase(Locale.ROOT), 11, SUB, MED);
+        tv.setLetterSpacing(0.18f);
+        tv.setPadding(0, dp(28), 0, dp(4));
+        return tv;
+    }
+
+    private LinearLayout surface(ViewGroup parent) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(16), dp(14), dp(16), dp(14));
-        c.setBackground(round(color, 18));
+        c.setPadding(dp(18), dp(6), dp(18), dp(6));
+        c.setBackground(shape(SURFACE, 20, LINE));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
+        lp.topMargin = dp(10);
         parent.addView(c, lp);
         return c;
     }
 
-    private TextView bigButton(ViewGroup parent, String s, int color, View.OnClickListener l) {
+    private void divider(ViewGroup parent) {
+        View d = new View(this);
+        d.setBackgroundColor(LINE);
+        parent.addView(d, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(0.7f))));
+    }
+
+    /** A list row: title on the left, quiet value + chevron on the right. */
+    private LinearLayout row(ViewGroup parent, String title, String value, int valueColor, boolean withDivider, View.OnClickListener l) {
+        if (withDivider) divider(parent);
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(16), 0, dp(16));
+        parent.addView(r);
+        TextView tt = text(r, title, 16, TXT, REG);
+        tt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (value != null && !value.isEmpty()) text(r, value, 14, valueColor, REG).setPadding(dp(8), 0, dp(8), 0);
+        if (l != null) {
+            text(r, "›", 22, SUB, LIGHT);
+            r.setOnClickListener(l);
+        }
+        return r;
+    }
+
+    private Switch switchRow(ViewGroup parent, String title, String hint, boolean on, boolean withDivider) {
+        if (withDivider) divider(parent);
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(14), 0, dp(14));
+        parent.addView(r);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(col, title, 16, TXT, REG);
+        if (hint != null && !hint.isEmpty()) text(col, hint, 13, SUB, REG).setPadding(0, dp(2), dp(8), 0);
+        Switch sw = new Switch(this);
+        sw.setChecked(on);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new ColorStateList(states, new int[]{MINT, 0xFFB4BAC2}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{0x803DDC97, 0xFF3A3F45}));
+        r.addView(sw);
+        r.setOnClickListener(v -> sw.toggle());
+        return sw;
+    }
+
+    private TextView button(ViewGroup parent, String s, boolean primary, View.OnClickListener l) {
         TextView b = new TextView(this);
         b.setText(s);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setTextColor(TXT);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTypeface(MED);
+        b.setTextColor(primary ? ON_MINT : TXT);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(16), dp(16), dp(16), dp(16));
-        b.setBackground(round(color, 16));
+        b.setBackground(primary ? shape(MINT, 14, 0) : shape(0x00000000, 14, LINE));
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
+        lp.topMargin = dp(16);
         parent.addView(b, lp);
         return b;
     }
 
-    /** A row of equal-width chips; the picked one turns green. */
-    private void chips(ViewGroup parent, String[] labels, int selected, IntConsumer onPick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rp.topMargin = dp(8);
-        parent.addView(row, rp);
-        TextView[] all = new TextView[labels.length];
+    /** Segmented control; the chosen segment turns mint. */
+    private void segmented(ViewGroup parent, String[] labels, int selected, IntConsumer onPick) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setPadding(dp(4), dp(4), dp(4), dp(4));
+        box.setBackground(shape(SURFACE2, 14, 0));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.topMargin = dp(10);
+        bp.bottomMargin = dp(6);
+        parent.addView(box, bp);
+        TextView[] segs = new TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
-            TextView c = new TextView(this);
-            c.setText(labels[i]);
-            c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            c.setTextColor(TXT);
-            c.setGravity(Gravity.CENTER);
-            c.setPadding(dp(6), dp(14), dp(6), dp(14));
-            c.setBackground(round(i == selected ? ACCENT : CARD2, 14));
-            c.setOnClickListener(v -> {
-                for (int k = 0; k < all.length; k++) all[k].setBackground(round(k == idx ? ACCENT : CARD2, 14));
+            TextView s = new TextView(this);
+            s.setText(labels[i]);
+            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            s.setTypeface(MED);
+            s.setGravity(Gravity.CENTER);
+            s.setPadding(dp(4), dp(11), dp(4), dp(11));
+            style(s, i == selected);
+            s.setOnClickListener(v -> {
+                for (int k = 0; k < segs.length; k++) style(segs[k], k == idx);
                 onPick.accept(idx);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.leftMargin = i == 0 ? 0 : dp(6);
-            row.addView(c, lp);
-            all[i] = c;
+            box.addView(s, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            segs[i] = s;
         }
     }
 
-    private EditText field(ViewGroup parent, String labelText, String value, int inputType) {
-        TextView l = label(parent, labelText, 14, SUB, false);
-        l.setPadding(0, dp(10), 0, dp(4));
+    private void style(TextView seg, boolean on) {
+        seg.setBackground(on ? shape(MINT, 11, 0) : null);
+        seg.setTextColor(on ? ON_MINT : SUB);
+    }
+
+    private EditText field(ViewGroup parent, String label, String value, int inputType) {
+        TextView l = text(parent, label, 13, SUB, REG);
+        l.setPadding(0, dp(12), 0, dp(6));
         EditText e = new EditText(this);
         e.setInputType(inputType);
         e.setSingleLine(true);
         e.setText(value);
         e.setTextColor(TXT);
-        e.setHintTextColor(SUB);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        e.setHintTextColor(0xFF5C626A);
+        e.setTypeface(REG);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
-        e.setBackground(round(CARD2, 12));
+        e.setBackground(shape(SURFACE2, 12, 0));
         parent.addView(e);
         return e;
     }
 
-    private void pageHeader(String title) {
-        TextView back = label(content, t("back"), 17, LIGHT_GREEN, true);
-        back.setPadding(0, dp(4), dp(24), dp(10));
+    private void pageHeader(String title, String subtitle) {
+        TextView back = text(content, t("back"), 15, MINT, MED);
+        back.setPadding(0, 0, dp(32), dp(18));
         back.setOnClickListener(v -> show(HOME));
-        label(content, title, 28, TXT, true);
+        text(content, title, 30, TXT, LIGHT);
+        if (subtitle != null) text(content, subtitle, 14, SUB, REG).setPadding(0, dp(6), 0, 0);
+    }
+
+    private LinearLayout padded(LinearLayout surface) {
+        surface.setPadding(dp(18), dp(8), dp(18), dp(18));
+        return surface;
     }
 
     private void saved() {
@@ -201,85 +285,92 @@ public class MainActivity extends Activity {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
     }
 
-    // =============== HOME ===============
+    private boolean keepAliveOk() {
+        return KeepAlive.canSelfRepair(this) || KeepAlive.batteryUnrestricted(this);
+    }
+
+    // ===================== HOME =====================
     private void home() {
+        // Title + language
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(header);
-        TextView title = label(header, "Copiloto CR", 26, TXT, true);
+        TextView title = text(header, "Copiloto", 32, TXT, LIGHT);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         for (String l : I18n.LANGS) {
-            TextView c = new TextView(this);
-            c.setText(l.toUpperCase(Locale.ROOT));
-            c.setTextColor(TXT);
-            c.setTypeface(Typeface.DEFAULT_BOLD);
-            c.setPadding(dp(10), dp(6), dp(10), dp(6));
-            c.setBackground(round(l.equals(store.lang()) ? ACCENT : CARD2, 12));
+            boolean sel = l.equals(store.lang());
+            TextView c = text(header, l.toUpperCase(Locale.ROOT), 13, sel ? TXT : 0xFF5C626A, MED);
+            c.setLetterSpacing(0.1f);
+            c.setPadding(dp(8), dp(8), dp(8), dp(8));
+            if (sel) c.setBackground(shape(0x00000000, 10, LINE));
             c.setOnClickListener(v -> { store.setLang(l); draft = store.profile(); show(HOME); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = dp(6);
-            header.addView(c, lp);
         }
-        label(content, t("tagline"), 14, SUB, false).setPadding(0, dp(6), 0, 0);
 
-        // Reader status
-        boolean on = readerEnabled();
-        LinearLayout st = card(content, on ? GREEN : RED);
-        label(st, t(on ? "reader_on" : "reader_off"), 18, TXT, true);
-        if (!on) label(st, t("restricted"), 13, TXT, false).setPadding(0, dp(6), 0, 0);
-        st.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        // Status line
+        boolean on = KeepAlive.readerEnabled(this);
+        TextView status = text(content, "●  " + t(on ? "reader_on" : "reader_off"), 14, on ? SUB : ROSE, REG);
+        status.setPadding(0, dp(6), 0, 0);
+        android.text.SpannableString sp = new android.text.SpannableString(status.getText());
+        sp.setSpan(new android.text.style.ForegroundColorSpan(on ? MINT : ROSE), 0, 1, 0);
+        status.setText(sp);
+        if (!on) {
+            status.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+            text(content, t("restricted"), 12, SUB, REG).setPadding(0, dp(4), 0, 0);
+        }
 
-        // Today
-        LinearLayout today = card(content, CARD);
-        label(today, t("today"), 13, SUB, true);
+        // Hero: today
+        caps(content, t("today"));
         int[] c = store.todayCounts();
         if (c[0] == 0) {
-            label(today, t("no_offers"), 18, TXT, false).setPadding(0, dp(6), 0, 0);
+            text(content, t("no_offers"), 22, SUB, LIGHT).setPadding(0, dp(4), 0, dp(4));
         } else {
             double[] r = store.todayRates();
-            label(today, Text.crc(r[0]) + "/h", 40, r[0] >= draft.targetPerHour ? LIGHT_GREEN : TXT, true);
-            label(today, t("avg_hour") + " · " + c[0] + " " + t("offers"), 14, SUB, false);
-            label(today, "✅ " + c[1] + "     ⚠️ " + c[2] + "     ❌ " + c[3] + "     ⛔ " + c[4], 20, TXT, false)
-                    .setPadding(0, dp(10), 0, 0);
+            LinearLayout big = new LinearLayout(this);
+            big.setOrientation(LinearLayout.HORIZONTAL);
+            big.setGravity(Gravity.BOTTOM);
+            content.addView(big);
+            text(big, Text.crc(r[0]), 60, r[0] >= draft.targetPerHour ? MINT : TXT, LIGHT);
+            text(big, " /h", 20, SUB, LIGHT).setPadding(0, 0, 0, dp(12));
+            text(content, t("avg_hour") + "  ·  " + c[0] + " " + t("offers"), 13, SUB, REG);
+
+            LinearLayout stats = new LinearLayout(this);
+            stats.setOrientation(LinearLayout.HORIZONTAL);
+            stats.setPadding(0, dp(18), 0, 0);
+            content.addView(stats);
+            stat(stats, c[1], t("good_n"), MINT);
+            stat(stats, c[2], t("marginal_n"), AMBER);
+            stat(stats, c[3], t("bad_n"), SUB);
+            stat(stats, c[4], t("risk_n"), ROSE);
         }
 
         // Heading home
-        boolean hh = store.headingHomeNow();
-        bigButton(content, t(hh ? "heading_on" : "heading_off"), hh ? GREEN : CARD, v -> {
-            store.setHeadingHomeNow(!hh);
-            show(HOME);
-        });
+        LinearLayout hh = surface(content);
+        ((LinearLayout.LayoutParams) hh.getLayoutParams()).topMargin = dp(24);
+        String homeHint = draft.homeTerms.isEmpty() ? t("home_area_hint") : draft.homeTerms;
+        Switch sw = switchRow(hh, t("heading_off"), homeHint, store.headingHomeNow(), false);
+        sw.setOnCheckedChangeListener((b, checked) -> store.setHeadingHomeNow(checked));
 
-        // Tiles
-        String[][] tiles = {{"🚗", "tile_vehicle", VEHICLE}, {"📍", "tile_zones", ZONES},
-                {"⚙️", "tile_rules", RULES}, {"📋", "tile_history", HISTORY}};
-        for (int row = 0; row < 2; row++) {
-            LinearLayout r = new LinearLayout(this);
-            r.setOrientation(LinearLayout.HORIZONTAL);
-            content.addView(r);
-            for (int col = 0; col < 2; col++) {
-                final String[] tile = tiles[row * 2 + col];
-                LinearLayout tl = new LinearLayout(this);
-                tl.setOrientation(LinearLayout.VERTICAL);
-                tl.setGravity(Gravity.CENTER);
-                tl.setBackground(round(CARD, 18));
-                label(tl, tile[0], 38, TXT, false).setGravity(Gravity.CENTER);
-                label(tl, t(tile[1]), 17, TXT, true).setGravity(Gravity.CENTER);
-                tl.setOnClickListener(v -> navigate(tile[2]));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(124), 1);
-                lp.topMargin = dp(12);
-                if (col == 0) lp.rightMargin = dp(6); else lp.leftMargin = dp(6);
-                r.addView(tl, lp);
-            }
-        }
-        TextView test = bigButton(content, t("test"), CARD2, v -> testSample());
-        test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        // Settings list
+        caps(content, t("settings"));
+        LinearLayout list = surface(content);
+        row(list, t("tile_vehicle"), t(draft.type), SUB, false, v -> navigate(VEHICLE));
+        int zc = store.zones().size();
+        row(list, t("tile_zones"), zc > 0 ? String.valueOf(zc) : "", SUB, true, v -> navigate(ZONES));
+        row(list, t("tile_rules"), "", SUB, true, v -> navigate(RULES));
+        row(list, t("tile_history"), "", SUB, true, v -> navigate(HISTORY));
+        boolean ok = keepAliveOk() && on;
+        row(list, t("keep_alive"), t(ok ? "ready" : "needs_attention"), ok ? MINT : AMBER, true, v -> navigate(KEEP));
+        row(list, t("test"), "", SUB, true, v -> testSample());
     }
 
-    private boolean readerEnabled() {
-        String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return s != null && s.contains(getPackageName() + "/");
+    private void stat(LinearLayout parent, int n, String label, int color) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(col, String.valueOf(n), 26, color, LIGHT);
+        TextView l = text(col, label.toUpperCase(Locale.ROOT), 10, SUB, MED);
+        l.setLetterSpacing(0.12f);
     }
 
     private void testSample() {
@@ -289,29 +380,29 @@ public class MainActivity extends Activity {
         dialog().setTitle(t("sample_title")).setMessage(e.summary()).setPositiveButton(t("ok"), null).show();
     }
 
-    // =============== VEHICLE ===============
+    // ===================== VEHICLE =====================
     private void vehicle() {
-        pageHeader("🚗  " + t("tile_vehicle"));
-        LinearLayout tc = card(content, CARD);
+        pageHeader(t("tile_vehicle"), null);
         int sel = Arrays.asList(Profile.TYPES).indexOf(draft.type);
         String[] names = new String[Profile.TYPES.length];
         for (int i = 0; i < names.length; i++) names[i] = t(Profile.TYPES[i]);
-        chips(tc, Arrays.copyOfRange(names, 0, 3), sel < 3 ? sel : -1, i -> changeType(Profile.TYPES[i]));
-        chips(tc, Arrays.copyOfRange(names, 3, 5), sel >= 3 ? sel - 3 : -1, i -> changeType(Profile.TYPES[i + 3]));
+        caps(content, t("tile_vehicle"));
+        segmented(content, Arrays.copyOfRange(names, 0, 3), sel < 3 ? sel : -1, i -> changeType(Profile.TYPES[i]));
+        segmented(content, Arrays.copyOfRange(names, 3, 5), sel >= 3 ? sel - 3 : -1, i -> changeType(Profile.TYPES[i + 3]));
 
         boolean ev = draft.isElectric();
-        LinearLayout fc = card(content, CARD);
-        EditText eff = field(fc, t(ev ? "km_kwh" : "km_l"), fmt(draft.efficiency), DEC);
-        EditText price = field(fc, t(ev ? "price_kwh" : "price_l"), fmt(draft.energyPrice), DEC);
-        EditText maint = field(fc, t("maint"), fmt(draft.maintPerKm), DEC);
+        LinearLayout a = padded(surface(content));
+        EditText eff = field(a, t(ev ? "km_kwh" : "km_l"), fmt(draft.efficiency), DEC);
+        EditText price = field(a, t(ev ? "price_kwh" : "price_l"), fmt(draft.energyPrice), DEC);
+        EditText maint = field(a, t("maint"), fmt(draft.maintPerKm), DEC);
 
-        LinearLayout mc = card(content, CARD);
-        EditText target = field(mc, t("target"), fmt(draft.targetPerHour), DEC);
-        EditText fixed = field(mc, t("fixed"), fmt(draft.fixedPerHour), DEC);
-        EditText fee = field(mc, t("fee"), fmt(draft.feePercent), DEC);
-        label(content, t("estimates"), 13, SUB, false).setPadding(0, dp(10), 0, 0);
+        LinearLayout b = padded(surface(content));
+        EditText target = field(b, t("target"), fmt(draft.targetPerHour), DEC);
+        EditText fixed = field(b, t("fixed"), fmt(draft.fixedPerHour), DEC);
+        EditText fee = field(b, t("fee"), fmt(draft.feePercent), DEC);
+        text(content, t("estimates"), 12, SUB, REG).setPadding(dp(4), dp(12), 0, 0);
 
-        bigButton(content, t("save"), GREEN, v -> {
+        button(content, t("save"), true, v -> {
             draft.efficiency = val(eff, draft.efficiency);
             draft.energyPrice = val(price, draft.energyPrice);
             draft.maintPerKm = val(maint, draft.maintPerKm);
@@ -332,41 +423,35 @@ public class MainActivity extends Activity {
         show(VEHICLE);
     }
 
-    // =============== RULES ===============
+    // ===================== RULES =====================
     private void rules() {
-        pageHeader("⚙️  " + t("tile_rules"));
+        pageHeader(t("tile_rules"), null);
 
-        LinearLayout cc = card(content, draft.avoidCash ? RED : CARD);
-        TextView ct = label(cc, t("avoid_cash") + (draft.avoidCash ? "   ✓" : "   ✗"), 19, TXT, true);
-        label(cc, t("avoid_cash_hint"), 13, TXT, false);
-        cc.setOnClickListener(v -> {
-            draft.avoidCash = !draft.avoidCash;
-            cc.setBackground(round(draft.avoidCash ? RED : CARD, 18));
-            ct.setText(t("avoid_cash") + (draft.avoidCash ? "   ✓" : "   ✗"));
-        });
+        LinearLayout cash = surface(content);
+        Switch cashSw = switchRow(cash, t("avoid_cash"), t("avoid_cash_hint"), draft.avoidCash, false);
+        cashSw.setOnCheckedChangeListener((b, checked) -> draft.avoidCash = checked);
 
-        LinearLayout hc = card(content, CARD);
-        label(hc, t("home_area"), 19, TXT, true);
-        EditText home = field(hc, t("home_area_hint"), draft.homeTerms, TEXT);
-        EditText after = field(hc, t("home_after"), draft.headingHomeAfter >= 0 ? String.valueOf(draft.headingHomeAfter) : "", NUM);
+        caps(content, t("home_area"));
+        LinearLayout home = padded(surface(content));
+        EditText homeTerms = field(home, t("home_area_hint"), draft.homeTerms, CAPS);
+        EditText after = field(home, t("home_after"), draft.headingHomeAfter >= 0 ? String.valueOf(draft.headingHomeAfter) : "", NUM);
 
-        LinearLayout dc = card(content, CARD);
-        label(dc, t("limits"), 19, TXT, true);
-        EditText maxPickup = field(dc, t("max_pickup"), fmt(draft.maxPickupKm), DEC);
-        EditText maxTrip = field(dc, t("max_trip"), fmt(draft.maxTripKm), DEC);
+        caps(content, t("limits"));
+        LinearLayout lim = padded(surface(content));
+        EditText maxPickup = field(lim, t("max_pickup"), fmt(draft.maxPickupKm), DEC);
+        EditText maxTrip = field(lim, t("max_trip"), fmt(draft.maxTripKm), DEC);
 
-        LinearLayout vc = card(content, CARD);
-        label(vc, t("voice"), 19, TXT, true);
-        chips(vc, new String[]{t("voice_off"), t("voice_warn"), t("voice_all")},
+        caps(content, t("voice"));
+        segmented(content, new String[]{t("voice_off"), t("voice_warn"), t("voice_all")},
                 Math.max(0, Math.min(2, draft.voiceMode)), i -> draft.voiceMode = i);
 
-        LinearLayout rc = card(content, CARD);
-        label(rc, t("rider_rules"), 19, TXT, true);
-        EditText minTrips = field(rc, t("min_trips"), String.valueOf(draft.minRiderTrips), NUM);
-        EditText minRating = field(rc, t("min_rating"), fmt(draft.minRating), DEC);
+        caps(content, t("rider_rules"));
+        LinearLayout rider = padded(surface(content));
+        EditText minTrips = field(rider, t("min_trips"), String.valueOf(draft.minRiderTrips), NUM);
+        EditText minRating = field(rider, t("min_rating"), fmt(draft.minRating), DEC);
 
-        bigButton(content, t("save"), GREEN, v -> {
-            draft.homeTerms = home.getText().toString().trim();
+        button(content, t("save"), true, v -> {
+            draft.homeTerms = homeTerms.getText().toString().trim();
             int a = (int) val(after, -1);
             draft.headingHomeAfter = a >= 0 && a <= 23 ? a : -1;
             draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
@@ -378,23 +463,33 @@ public class MainActivity extends Activity {
         });
     }
 
-    // =============== ZONES ===============
+    // ===================== ZONES =====================
     private void zones() {
-        pageHeader("📍  " + t("tile_zones"));
-        label(content, t("zones_hint"), 14, SUB, false).setPadding(0, dp(6), 0, 0);
+        pageHeader(t("tile_zones"), t("zones_hint"));
         List<Zone> all = store.zones();
-        if (all.isEmpty()) label(content, t("no_zones"), 16, SUB, false).setPadding(0, dp(16), 0, 0);
-        for (int i = 0; i < all.size(); i++) {
-            final int idx = i;
-            Zone z = all.get(i);
-            boolean danger = Zone.DANGER.equals(z.level);
-            LinearLayout zc = card(content, danger ? DANGER_CARD : CAUTION_CARD);
-            label(zc, (danger ? "⛔  " : "⚠️  ") + z.label, 18, TXT, true);
-            label(zc, z.terms, 14, SUB, false);
-            label(zc, sideText(z) + " · " + hoursText(z), 13, SUB, false);
-            zc.setOnClickListener(v -> editZone(idx));
+        if (all.isEmpty()) {
+            text(content, t("no_zones"), 18, SUB, LIGHT).setPadding(0, dp(28), 0, 0);
+        } else {
+            LinearLayout list = surface(content);
+            ((LinearLayout.LayoutParams) list.getLayoutParams()).topMargin = dp(20);
+            for (int i = 0; i < all.size(); i++) {
+                final int idx = i;
+                Zone z = all.get(i);
+                if (i > 0) divider(list);
+                LinearLayout r = new LinearLayout(this);
+                r.setOrientation(LinearLayout.VERTICAL);
+                r.setPadding(0, dp(14), 0, dp(14));
+                list.addView(r);
+                boolean danger = Zone.DANGER.equals(z.level);
+                TextView name = text(r, "●  " + z.label, 16, TXT, REG);
+                android.text.SpannableString sp = new android.text.SpannableString(name.getText());
+                sp.setSpan(new android.text.style.ForegroundColorSpan(danger ? ROSE : AMBER), 0, 1, 0);
+                name.setText(sp);
+                text(r, z.terms + "  ·  " + sideText(z) + "  ·  " + hoursText(z), 13, SUB, REG).setPadding(dp(22), dp(2), 0, 0);
+                r.setOnClickListener(v -> editZone(idx));
+            }
         }
-        bigButton(content, t("add_zone"), GREEN, v -> editZone(-1));
+        button(content, t("add_zone"), true, v -> editZone(-1));
     }
 
     private String sideText(Zone z) {
@@ -414,15 +509,15 @@ public class MainActivity extends Activity {
 
         LinearLayout f = new LinearLayout(this);
         f.setOrientation(LinearLayout.VERTICAL);
-        f.setPadding(dp(20), dp(4), dp(20), dp(8));
-        EditText terms = field(f, t("zone_terms"), z.terms, TEXT);
+        f.setPadding(dp(22), dp(4), dp(22), dp(8));
+        EditText terms = field(f, t("zone_terms"), z.terms, CAPS);
         terms.setHint("PAVAS, LEON XIII");
-        EditText name = field(f, t("zone_name"), z.label, InputType.TYPE_CLASS_TEXT);
-        chips(f, new String[]{t("level_danger"), t("level_caution")}, level[0], i -> level[0] = i);
-        chips(f, new String[]{t("side_both"), t("side_pickup_only"), t("side_dropoff_only")}, side[0], i -> side[0] = i);
+        EditText name = field(f, t("zone_name"), z.label, PLAIN);
+        segmented(f, new String[]{t("level_danger"), t("level_caution")}, level[0], i -> level[0] = i);
+        segmented(f, new String[]{t("side_both"), t("side_pickup_only"), t("side_dropoff_only")}, side[0], i -> side[0] = i);
         EditText from = field(f, t("hours_from"), z.startHour >= 0 ? String.valueOf(z.startHour) : "", NUM);
         EditText to = field(f, t("hours_to"), z.endHour >= 0 ? String.valueOf(z.endHour) : "", NUM);
-        EditText note = field(f, t("note"), z.note, InputType.TYPE_CLASS_TEXT);
+        EditText note = field(f, t("note"), z.note, PLAIN);
 
         ScrollView sv = new ScrollView(this);
         sv.addView(f);
@@ -455,47 +550,110 @@ public class MainActivity extends Activity {
         b.show();
     }
 
-    // =============== HISTORY ===============
+    // ===================== HISTORY =====================
     private void history() {
-        pageHeader("📋  " + t("tile_history"));
+        pageHeader(t("tile_history"), null);
 
-        LinearLayout bp = card(content, CARD);
-        label(bp, t("best_places"), 17, TXT, true);
+        caps(content, t("best_places"));
+        LinearLayout bp = padded(surface(content));
         List<String> best = store.bestPlaces();
-        if (best.isEmpty()) label(bp, t("best_empty"), 14, SUB, false);
-        for (String s : best) label(bp, s, 14, TXT, false).setPadding(0, dp(4), 0, 0);
+        if (best.isEmpty()) text(bp, t("best_empty"), 14, SUB, REG).setPadding(0, dp(10), 0, 0);
+        for (String s : best) text(bp, s, 14, TXT, REG).setPadding(0, dp(10), 0, 0);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        content.addView(row);
-        TextView exp = bigButton(row, t("export"), ACCENT, v -> {
+        caps(content, t("recent"));
+        List<Store.Row> rows = store.recent(40);
+        if (rows.isEmpty()) {
+            text(content, t("no_history"), 18, SUB, LIGHT).setPadding(0, dp(8), 0, 0);
+        } else {
+            LinearLayout list = surface(content);
+            SimpleDateFormat df = new SimpleDateFormat("dd/MM  HH:mm", Locale.US);
+            for (int i = 0; i < rows.size(); i++) {
+                Store.Row r = rows.get(i);
+                if (i > 0) divider(list);
+                boolean risky = !"NONE".equals(r.risk);
+                int color = risky ? ROSE : "GOOD".equals(r.verdict) ? MINT : "MARGINAL".equals(r.verdict) ? AMBER : SUB;
+                LinearLayout item = new LinearLayout(this);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setPadding(0, dp(12), 0, dp(12));
+                list.addView(item);
+                LinearLayout top = new LinearLayout(this);
+                top.setOrientation(LinearLayout.HORIZONTAL);
+                item.addView(top);
+                TextView money = text(top, "●  " + Text.crc(r.netPerHour) + " /h", 16, TXT, REG);
+                android.text.SpannableString sp = new android.text.SpannableString(money.getText());
+                sp.setSpan(new android.text.style.ForegroundColorSpan(color), 0, 1, 0);
+                money.setText(sp);
+                money.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                text(top, df.format(new Date(r.ts)), 12, SUB, REG);
+                String detail = Text.crc(r.fare) + "  ·  " + Text.km(r.km) + "  ·  " + r.min + " min"
+                        + (r.dropoff == null || r.dropoff.isEmpty() ? "" : "  →  " + r.dropoff);
+                text(item, detail, 12, SUB, REG).setPadding(dp(22), dp(2), 0, 0);
+            }
+        }
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(actions);
+        TextView exp = button(actions, t("export"), false, v -> {
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/csv");
             i.putExtra(Intent.EXTRA_SUBJECT, "Copiloto CR");
             i.putExtra(Intent.EXTRA_TEXT, store.csv());
             startActivity(Intent.createChooser(i, t("export")));
         });
-        TextView clr = bigButton(row, t("clear"), CARD2, v -> dialog().setMessage(t("clear_confirm"))
+        TextView clr = button(actions, t("clear"), false, v -> dialog().setMessage(t("clear_confirm"))
                 .setPositiveButton(t("delete"), (d, w) -> { store.clearHistory(); show(HISTORY); })
                 .setNegativeButton(t("cancel"), null).show());
+        clr.setTextColor(ROSE);
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        l1.topMargin = dp(12); l1.rightMargin = dp(6);
+        l1.topMargin = dp(20); l1.rightMargin = dp(6);
         exp.setLayoutParams(l1);
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        l2.topMargin = dp(12); l2.leftMargin = dp(6);
+        l2.topMargin = dp(20); l2.leftMargin = dp(6);
         clr.setLayoutParams(l2);
+    }
 
-        label(content, t("recent"), 17, TXT, true).setPadding(0, dp(18), 0, 0);
-        List<Store.Row> rows = store.recent(40);
-        if (rows.isEmpty()) label(content, t("no_history"), 15, SUB, false).setPadding(0, dp(8), 0, 0);
-        SimpleDateFormat df = new SimpleDateFormat("dd/MM HH:mm", Locale.US);
-        for (Store.Row r : rows) {
-            boolean risky = !"NONE".equals(r.risk);
-            String icon = "GOOD".equals(r.verdict) ? "✅" : "MARGINAL".equals(r.verdict) ? "⚠️" : "❌";
-            LinearLayout rc = card(content, risky ? DANGER_CARD : CARD);
-            label(rc, icon + "  " + Text.crc(r.netPerHour) + "/h" + (risky ? "   ⛔" : ""), 18, TXT, true);
-            label(rc, df.format(new Date(r.ts)) + "  ·  " + Text.crc(r.fare) + "  ·  " + Text.km(r.km) + "  ·  " + r.min + " min", 13, SUB, false);
-            if (r.dropoff != null && !r.dropoff.isEmpty()) label(rc, "→ " + r.dropoff, 13, SUB, false);
+    // ===================== KEEP ALIVE =====================
+    private void keepAlive() {
+        pageHeader(t("keep_alive"), t("keep_alive_hint"));
+
+        LinearLayout list = surface(content);
+        ((LinearLayout.LayoutParams) list.getLayoutParams()).topMargin = dp(20);
+        boolean reader = KeepAlive.readerEnabled(this);
+        row(list, t(reader ? "reader_on" : "reader_off"), t(reader ? "ready" : "needs_attention"), reader ? MINT : AMBER, false,
+                v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        boolean battery = KeepAlive.batteryUnrestricted(this);
+        row(list, t("battery"), battery ? t("ready") : t("battery_hint"), battery ? MINT : AMBER, true,
+                battery ? null : (View.OnClickListener) v -> KeepAlive.askBattery(this));
+        LinearLayout auto = row(list, t("autostart"), "", SUB, true, v -> KeepAlive.openAutostart(this));
+        divider(list);
+        LinearLayout lock = new LinearLayout(this);
+        lock.setOrientation(LinearLayout.VERTICAL);
+        lock.setPadding(0, dp(14), 0, dp(14));
+        list.addView(lock);
+        text(lock, t("lock_recents"), 16, TXT, REG);
+        text(lock, t("lock_recents_hint"), 13, SUB, REG).setPadding(0, dp(2), 0, 0);
+        text(content, t("autostart_hint"), 12, SUB, REG).setPadding(dp(4), dp(10), 0, 0);
+
+        caps(content, t("selfheal"));
+        LinearLayout heal = padded(surface(content));
+        if (KeepAlive.canSelfRepair(this)) {
+            TextView ok = text(heal, "●  " + t("selfheal_on"), 15, TXT, REG);
+            ok.setPadding(0, dp(10), 0, 0);
+            android.text.SpannableString sp = new android.text.SpannableString(ok.getText());
+            sp.setSpan(new android.text.style.ForegroundColorSpan(MINT), 0, 1, 0);
+            ok.setText(sp);
+        } else {
+            text(heal, t("selfheal_hint"), 14, SUB, REG).setPadding(0, dp(10), 0, dp(8));
+            TextView cmd = text(heal, KeepAlive.ADB_COMMAND, 12, TXT, Typeface.MONOSPACE);
+            cmd.setPadding(dp(12), dp(12), dp(12), dp(12));
+            cmd.setBackground(shape(SURFACE2, 10, 0));
+            cmd.setTextIsSelectable(true);
+            button(heal, t("copy"), false, v -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("adb", KeepAlive.ADB_COMMAND));
+                Toast.makeText(this, t("copied"), Toast.LENGTH_SHORT).show();
+            });
         }
     }
 }

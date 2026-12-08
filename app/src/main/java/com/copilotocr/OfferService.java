@@ -11,6 +11,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -41,9 +43,11 @@ public class OfferService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         store = new Store(this);
+        KeepAlive.scheduleWatchdog(this);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event != null) maybeShowPill(event);
         long now = SystemClock.uptimeMillis();
         if (now - lastRun < MIN_INTERVAL_MS) return;
         lastRun = now;
@@ -143,38 +147,19 @@ public class OfferService extends AccessibilityService {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    private TextView line(String s, float sp, boolean bold) {
+    private static final int TXT = 0xFFF2F3F5, SUB = 0xFFB4BAC2, MINT = 0xFF3DDC97, AMBER = 0xFFF5B84B,
+            ROSE = 0xFFFF6B6B, GREY = 0xFF9AA3AD;
+
+    private TextView line(String s, float sp, int color, String family) {
         TextView tv = new TextView(this);
         tv.setText(s);
-        tv.setTextColor(Color.WHITE);
+        tv.setTextColor(color);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        if (bold) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+        tv.setTypeface(android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL));
         return tv;
     }
 
-    private void show(Evaluation e) {
-        removeCard();
-        int bg;
-        if (Evaluation.RISK_DANGER.equals(e.risk)) bg = 0xF0B00020;            // deep red
-        else if (Evaluation.GOOD.equals(e.verdict)) bg = 0xF01B7F3B;          // green
-        else if (Evaluation.MARGINAL.equals(e.verdict)) bg = 0xF0B86E00;      // amber
-        else bg = 0xF0606060;                                                 // grey for bad money
-
-        card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(10), dp(14), dp(10));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(bg);
-        shape.setCornerRadius(dp(16));
-        if (Evaluation.RISK_CAUTION.equals(e.risk)) shape.setStroke(dp(4), 0xFFFFC107);
-        if (Evaluation.RISK_DANGER.equals(e.risk)) shape.setStroke(dp(4), Color.WHITE);
-        card.setBackground(shape);
-
-        for (String r : e.riskLines) card.addView(line("⛔ " + r, 17, true));
-        card.addView(line(e.headline(), 24, true));
-        card.addView(line(e.detail(), 14, false));
-        for (String n : e.notes) card.addView(line("• " + n, 13, false));
-
+    private WindowManager.LayoutParams overlayParams() {
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -184,7 +169,79 @@ public class OfferService extends AccessibilityService {
         lp.gravity = Gravity.TOP;
         lp.y = dp(36);
         lp.horizontalMargin = 0.03f;
-        try { wm.addView(card, lp); } catch (Exception ex) { card = null; }
+        return lp;
+    }
+
+    /** Minimal card: dark glass, a thin colour bar, one big number. Danger turns the whole card red. */
+    private void show(Evaluation e) {
+        removeCard();
+        boolean danger = Evaluation.RISK_DANGER.equals(e.risk);
+        int accent = Evaluation.GOOD.equals(e.verdict) ? MINT : Evaluation.MARGINAL.equals(e.verdict) ? AMBER : GREY;
+        if (danger) accent = TXT;
+
+        card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(danger ? 0xF2B3261E : 0xEB141618);
+        shape.setCornerRadius(dp(22));
+        if (Evaluation.RISK_CAUTION.equals(e.risk)) shape.setStroke(dp(2), AMBER);
+        card.setBackground(shape);
+        card.setPadding(dp(14), dp(14), dp(18), dp(14));
+
+        View bar = new View(this);
+        GradientDrawable barShape = new GradientDrawable();
+        barShape.setColor(accent);
+        barShape.setCornerRadius(dp(3));
+        bar.setBackground(barShape);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(5), ViewGroup.LayoutParams.MATCH_PARENT);
+        bp.rightMargin = dp(14);
+        card.addView(bar, bp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        for (String r : e.riskLines) col.addView(line(r, 16, TXT, "sans-serif-medium"));
+        TextView verdict = line(e.verdictWord(), 12, danger ? TXT : accent, "sans-serif-medium");
+        verdict.setLetterSpacing(0.15f);
+        if (!e.riskLines.isEmpty()) verdict.setPadding(0, dp(8), 0, 0);
+        col.addView(verdict);
+        col.addView(line(Text.crc(e.netPerHour) + " /h", 34, TXT, "sans-serif-light"));
+        col.addView(line(e.detail(), 13, danger ? TXT : SUB, "sans-serif"));
+        for (String n : e.notes) col.addView(line(n, 13, danger ? TXT : SUB, "sans-serif"));
+
+        try { wm.addView(card, overlayParams()); } catch (Exception ex) { card = null; }
+    }
+
+    // ---------------- "Copiloto on" pill when Uber Driver opens ----------------
+    private long lastUberSeen;
+    private View pill;
+    private final Runnable hidePill = () -> {
+        if (pill != null) { try { wm.removeView(pill); } catch (Exception ignored) {} pill = null; }
+    };
+
+    private void maybeShowPill(AccessibilityEvent event) {
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null || !UBER_DRIVER.contentEquals(pkg)) return;
+        long now = SystemClock.uptimeMillis();
+        boolean fresh = lastUberSeen == 0 || now - lastUberSeen > 5 * 60 * 1000L;
+        lastUberSeen = now;
+        if (!fresh || pill != null || wm == null) return;
+        TextView tv = line("●  " + I18n.t(store.lang(), "pill"), 14, TXT, "sans-serif-medium");
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xEB141618);
+        g.setCornerRadius(dp(20));
+        g.setStroke(dp(1), MINT);
+        tv.setBackground(g);
+        tv.setPadding(dp(16), dp(8), dp(16), dp(8));
+        android.text.SpannableString sp = new android.text.SpannableString(tv.getText());
+        sp.setSpan(new android.text.style.ForegroundColorSpan(MINT), 0, 1, 0);
+        tv.setText(sp);
+        WindowManager.LayoutParams lp = overlayParams();
+        lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
+        lp.horizontalMargin = 0;
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        try { wm.addView(tv, lp); pill = tv; handler.postDelayed(hidePill, 2500); } catch (Exception ignored) {}
     }
 
     private void removeCard() {
@@ -204,6 +261,7 @@ public class OfferService extends AccessibilityService {
 
     @Override public void onDestroy() {
         hide();
+        hidePill.run();
         if (tts != null) tts.shutdown();
         super.onDestroy();
     }

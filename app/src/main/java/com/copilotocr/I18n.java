@@ -70,8 +70,8 @@ public final class I18n {
         put("tagline", "Te dice si una oferta vale la pena. Nunca toca nada por ti.",
                 "Tells you if an offer is worth it. Never taps anything for you.",
                 "Diz se uma oferta vale a pena. Nunca toca em nada por você.");
-        put("reader_on", "● Lector activo", "● Reader is on", "● Leitor ativo");
-        put("reader_off", "● Lector apagado · toca aquí", "● Reader is off · tap here", "● Leitor desligado · toque aqui");
+        put("reader_on", "Lector activo", "Reader on", "Leitor ativo");
+        put("reader_off", "Lector apagado · toca para activar", "Reader off · tap to turn on", "Leitor desligado · toque para ativar");
         put("restricted", "¿Interruptor gris? Ajustes → Apps → Copiloto CR → ⋮ → Permitir ajustes restringidos",
                 "Switch greyed out? Settings → Apps → Copiloto CR → ⋮ → Allow restricted settings",
                 "Botão cinza? Configurações → Apps → Copiloto CR → ⋮ → Permitir configurações restritas");
@@ -79,26 +79,26 @@ public final class I18n {
         put("avg_hour", "promedio por hora", "average per hour", "média por hora");
         put("no_offers", "Aún no hay ofertas hoy", "No offers yet today", "Nenhuma oferta hoje ainda");
         put("offers", "ofertas", "offers", "ofertas");
-        put("heading_on", "🏠  Rumbo a casa: ACTIVO", "🏠  Heading home: ON", "🏠  Indo pra casa: ATIVO");
-        put("heading_off", "🏠  Rumbo a casa", "🏠  Heading home", "🏠  Indo pra casa");
+        put("heading_on", "Rumbo a casa", "Heading home", "Indo pra casa");
+        put("heading_off", "Rumbo a casa", "Heading home", "Indo pra casa");
         put("tile_vehicle", "Vehículo", "Vehicle", "Veículo");
         put("tile_zones", "Zonas", "Zones", "Zonas");
         put("tile_rules", "Reglas", "Rules", "Regras");
         put("tile_history", "Historial", "History", "Histórico");
-        put("test", "🧪  Probar con una oferta de ejemplo", "🧪  Test with a sample offer", "🧪  Testar com uma oferta de exemplo");
+        put("test", "Probar con un ejemplo", "Test with a sample", "Testar com um exemplo");
         put("sample_title", "Ejemplo: oferta real en Escazú", "Sample: real Escazú offer", "Exemplo: oferta real em Escazú");
-        put("back", "←  Atrás", "←  Back", "←  Voltar");
+        put("back", "‹  Atrás", "‹  Back", "‹  Voltar");
         put("save", "Guardar", "Save", "Salvar");
         put("saved", "Guardado ✓", "Saved ✓", "Salvo ✓");
         put("ok", "OK", "OK", "OK");
         put("cancel", "Cancelar", "Cancel", "Cancelar");
 
         // ---------- vehicle ----------
-        put("Electric", "⚡ Eléctrico", "⚡ Electric", "⚡ Elétrico");
-        put("Gasoline", "⛽ Gasolina", "⛽ Gasoline", "⛽ Gasolina");
-        put("Diesel", "🛢️ Diésel", "🛢️ Diesel", "🛢️ Diesel");
-        put("Hybrid", "🔋 Híbrido", "🔋 Hybrid", "🔋 Híbrido");
-        put("Motorcycle", "🏍️ Moto", "🏍️ Motorcycle", "🏍️ Moto");
+        put("Electric", "Eléctrico", "Electric", "Elétrico");
+        put("Gasoline", "Gasolina", "Gasoline", "Gasolina");
+        put("Diesel", "Diésel", "Diesel", "Diesel");
+        put("Hybrid", "Híbrido", "Hybrid", "Híbrido");
+        put("Motorcycle", "Moto", "Motorcycle", "Moto");
         put("km_kwh", "km por kWh", "km per kWh", "km por kWh");
         put("km_l", "km por litro", "km per liter", "km por litro");
         put("price_kwh", "₡ por kWh", "₡ per kWh", "₡ por kWh");
@@ -110,23 +110,23 @@ public final class I18n {
         put("estimates", "Valores iniciales aproximados: pon tus datos reales.", "Starting values are rough: enter your real numbers.", "Valores iniciais aproximados: coloque seus dados reais.");
 
         // ---------- rules ----------
-        put("avoid_cash", "💵  Evitar efectivo", "💵  Avoid cash", "💵  Evitar dinheiro");
+        put("avoid_cash", "Evitar efectivo", "Avoid cash", "Evitar dinheiro");
         put("avoid_cash_hint", "Tarjeta roja aunque pague bien", "Red card even if it pays well", "Cartão vermelho mesmo pagando bem");
-        put("home_area", "🏠  Zona de casa", "🏠  Home area", "🏠  Área de casa");
+        put("home_area", "Zona de casa", "Home area", "Área de casa");
         put("home_area_hint", "Como los escribe Uber, separados por coma. Ej: ESCAZU, SANTA ANA",
                 "As Uber writes them, comma-separated. E.g. ESCAZU, SANTA ANA",
                 "Como a Uber escreve, separados por vírgula. Ex: ESCAZU, SANTA ANA");
         put("home_after", "Rumbo a casa automático desde la hora (0-23, vacío = nunca)",
                 "Heading home automatically from hour (0-23, empty = never)",
                 "Indo pra casa automático a partir da hora (0-23, vazio = nunca)");
-        put("limits", "📏  Distancias", "📏  Distances", "📏  Distâncias");
+        put("limits", "Distancias", "Distances", "Distâncias");
         put("max_pickup", "Máx. km hasta la recogida (0 = sin límite)", "Max km to pickup (0 = no limit)", "Máx. km até a busca (0 = sem limite)");
         put("max_trip", "Máx. km del viaje (0 = sin límite)", "Max trip km (0 = no limit)", "Máx. km da viagem (0 = sem limite)");
-        put("voice", "🔊  Voz", "🔊  Voice", "🔊  Voz");
-        put("voice_off", "🔇 Apagada", "🔇 Off", "🔇 Desligada");
-        put("voice_warn", "⚠️ Alertas", "⚠️ Warnings", "⚠️ Alertas");
-        put("voice_all", "🔊 Todo", "🔊 Everything", "🔊 Tudo");
-        put("rider_rules", "👤  Usuario", "👤  Rider", "👤  Passageiro");
+        put("voice", "Voz", "Voice", "Voz");
+        put("voice_off", "Apagada", "Off", "Desligada");
+        put("voice_warn", "Alertas", "Warnings", "Alertas");
+        put("voice_all", "Todo", "All", "Tudo");
+        put("rider_rules", "Usuario", "Rider", "Passageiro");
         put("min_trips", "Alertar si tiene menos viajes que", "Warn if fewer trips than", "Alertar se tiver menos viagens que");
         put("min_rating", "Alertar si la calificación es menor a", "Warn if rating below", "Alertar se a nota for menor que");
 
@@ -134,14 +134,14 @@ public final class I18n {
         put("zones_hint", "Uber muestra BARRIO - DISTRITO - CANTÓN. Agrega los lugares que quieres evitar.",
                 "Uber shows NEIGHBOURHOOD - DISTRICT - CANTON. Add the places you want to avoid.",
                 "A Uber mostra BAIRRO - DISTRITO - CANTÃO. Adicione os lugares que quer evitar.");
-        put("add_zone", "+  Agregar zona", "+  Add zone", "+  Adicionar zona");
+        put("add_zone", "Agregar zona", "Add zone", "Adicionar zona");
         put("no_zones", "Sin zonas todavía", "No zones yet", "Nenhuma zona ainda");
         put("zone_new", "Nueva zona", "New zone", "Nova zona");
         put("zone_edit", "Editar zona", "Edit zone", "Editar zona");
         put("zone_name", "Nombre", "Name", "Nome");
         put("zone_terms", "Lugares como los escribe Uber, separados por coma", "Places as Uber writes them, comma-separated", "Lugares como a Uber escreve, separados por vírgula");
-        put("level_danger", "⛔ Peligro", "⛔ Danger", "⛔ Perigo");
-        put("level_caution", "⚠️ Precaución", "⚠️ Caution", "⚠️ Atenção");
+        put("level_danger", "Peligro", "Danger", "Perigo");
+        put("level_caution", "Precaución", "Caution", "Atenção");
         put("side_both", "Recogida o destino", "Pickup or drop-off", "Busca ou destino");
         put("side_pickup_only", "Solo recogida", "Pickup only", "Só busca");
         put("side_dropoff_only", "Solo destino", "Drop-off only", "Só destino");
@@ -152,13 +152,49 @@ public final class I18n {
         put("delete", "Eliminar", "Delete", "Excluir");
         put("need_terms", "Agrega al menos un lugar", "Add at least one place", "Adicione pelo menos um lugar");
 
+
+        // ---------- minimal UI ----------
+        put("good_n", "buenas", "good", "boas");
+        put("marginal_n", "regulares", "marginal", "regulares");
+        put("bad_n", "malas", "bad", "ruins");
+        put("risk_n", "alertas", "alerts", "alertas");
+        put("on", "Activo", "On", "Ativo");
+        put("off", "Apagado", "Off", "Desligado");
+        put("settings", "AJUSTES", "SETTINGS", "AJUSTES");
+
+        // ---------- keep alive ----------
+        put("keep_alive", "Mantener activo", "Stay on", "Manter ativo");
+        put("keep_alive_hint", "Evita que el teléfono apague el lector al bloquear la pantalla.",
+                "Stops the phone from switching the reader off when the screen locks.",
+                "Evita que o celular desligue o leitor ao bloquear a tela.");
+        put("needs_attention", "Revisar", "Check", "Verificar");
+        put("battery", "Batería sin restricciones", "Unrestricted battery", "Bateria sem restrições");
+        put("battery_hint", "Toca y elige Permitir", "Tap and choose Allow", "Toque e escolha Permitir");
+        put("autostart", "Inicio automático", "Autostart", "Início automático");
+        put("autostart_hint", "Actívalo para Copiloto CR (Xiaomi, Oppo, Vivo, Huawei…)",
+                "Turn it on for Copiloto CR (Xiaomi, Oppo, Vivo, Huawei…)",
+                "Ative para o Copiloto CR (Xiaomi, Oppo, Vivo, Huawei…)");
+        put("lock_recents", "Fijar en recientes", "Lock in recents", "Fixar nos recentes");
+        put("lock_recents_hint", "Abre apps recientes, mantén presionado Copiloto CR y toca el candado.",
+                "Open recent apps, long-press Copiloto CR and tap the lock.",
+                "Abra os apps recentes, segure o Copiloto CR e toque no cadeado.");
+        put("selfheal", "Auto-reparación", "Self-repair", "Auto-reparo");
+        put("selfheal_on", "Activa: el lector se vuelve a encender solo.", "On: the reader turns itself back on.", "Ativo: o leitor volta a ligar sozinho.");
+        put("selfheal_hint", "Opcional, una sola vez desde una computadora con ADB:",
+                "Optional, one time from a computer with ADB:",
+                "Opcional, uma única vez de um computador com ADB:");
+        put("copy", "Copiar comando", "Copy command", "Copiar comando");
+        put("copied", "Copiado", "Copied", "Copiado");
+        put("ready", "Listo", "Done", "Pronto");
+        put("pill", "Copiloto activo", "Copiloto on", "Copiloto ativo");
+
         // ---------- history ----------
-        put("best_places", "🏆  Mejores destinos", "🏆  Best drop-off places", "🏆  Melhores destinos");
+        put("best_places", "Mejores destinos", "Best drop-off places", "Melhores destinos");
         put("best_empty", "Se necesitan 3 ofertas o más al mismo lugar", "Needs 3+ offers to the same place", "Precisa de 3+ ofertas para o mesmo lugar");
-        put("recent", "🕒  Últimas ofertas", "🕒  Recent offers", "🕒  Últimas ofertas");
+        put("recent", "Últimas ofertas", "Recent offers", "Últimas ofertas");
         put("no_history", "Sin ofertas registradas", "No offers recorded yet", "Nenhuma oferta registrada");
-        put("export", "📤  Exportar CSV", "📤  Export CSV", "📤  Exportar CSV");
-        put("clear", "🗑️  Borrar", "🗑️  Clear", "🗑️  Apagar");
+        put("export", "Exportar", "Export", "Exportar");
+        put("clear", "Borrar", "Clear", "Apagar");
         put("clear_confirm", "¿Borrar todas las ofertas?", "Delete all recorded offers?", "Apagar todas as ofertas?");
     }
 }
