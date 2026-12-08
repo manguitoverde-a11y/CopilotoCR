@@ -81,7 +81,9 @@ public class OfferService extends AccessibilityService {
         return new java.text.SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(new java.util.Date());
     }
 
-    private long lastSeenDiag;
+    private long lastSeenDiag, lastScreenDump;
+    private final StringBuilder windowInfo = new StringBuilder();
+    private int lastDumpHash;
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
@@ -103,14 +105,28 @@ public class OfferService extends AccessibilityService {
         lastRun = now;
 
         List<Item> items = new ArrayList<>();
+        StringBuilder windowInfo = this.windowInfo;
         try {
             List<AccessibilityWindowInfo> windows = getWindows();
+            windowInfo.setLength(0);
             if (windows != null) {
                 for (AccessibilityWindowInfo w : windows) {
                     AccessibilityNodeInfo root = w.getRoot();
-                    if (root != null && root.getPackageName() != null
-                            && UBER_DRIVER.contentEquals(root.getPackageName())) collect(root, items, 0);
+                    CharSequence pkg = root == null ? null : root.getPackageName();
+                    windowInfo.append("window type=").append(w.getType()).append(" pkg=").append(pkg)
+                            .append(" title=").append(w.getTitle()).append(" children=")
+                            .append(root == null ? -1 : root.getChildCount()).append('\n');
+                    if (root != null && pkg != null && UBER_DRIVER.contentEquals(pkg)) collect(root, items, 0);
                 }
+            }
+            // The offer may arrive as a separate pop-up window: also read the window that sent this event
+            if (event != null && event.getSource() != null && items.size() < 40) {
+                AccessibilityNodeInfo src = event.getSource();
+                AccessibilityNodeInfo top = src;
+                for (int k = 0; k < 60 && top.getParent() != null; k++) top = top.getParent();
+                List<Item> extra = new ArrayList<>();
+                collect(top, extra, 0);
+                if (extra.size() > items.size()) items = extra;
             }
             if (items.isEmpty()) {
                 AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -122,6 +138,23 @@ public class OfferService extends AccessibilityService {
         if (now - lastSeenDiag > 2000) {
             lastSeenDiag = now;
             store.setDiag("seen", stamp() + " · " + items.size());
+        }
+        if (now - lastScreenDump > 5000 && store.profile().learningMode) {
+            StringBuilder all = new StringBuilder();
+            for (Item it : items) all.append(it.text).append('|');
+            int h = all.toString().hashCode();
+            if (h != lastDumpHash) {
+                lastDumpHash = h;
+                lastScreenDump = now;
+                StringBuilder sb = new StringBuilder("SCREEN ").append(stamp()).append(" event=")
+                        .append(event == null ? "-" : AccessibilityEvent.eventTypeToString(event.getEventType())).append('\n')
+                        .append(windowInfo);
+                for (Item it : items) {
+                    sb.append(it.cls.replace("android.widget.", "")).append(" | ").append(it.id).append(" | ")
+                            .append(it.bounds.toShortString()).append(" | ").append(it.text.replace('\n', ' ')).append('\n');
+                }
+                store.appendLearning(sb.toString());
+            }
         }
 
         List<String> texts = new ArrayList<>();
@@ -179,7 +212,7 @@ public class OfferService extends AccessibilityService {
     private static int hourNow() { return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); }
 
     private void collect(AccessibilityNodeInfo node, List<Item> out, int depth) {
-        if (node == null || depth > 40 || out.size() > 400) return;
+        if (node == null || depth > 150 || out.size() > 1200) return;
         CharSequence t = node.getText();
         CharSequence d = node.getContentDescription();
         String text = null;
