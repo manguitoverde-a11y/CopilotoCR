@@ -107,6 +107,7 @@ public class OfferService extends AccessibilityService {
         if (offer == null) {
             if (card != null) { handler.removeCallbacks(hideRunnable); handler.postDelayed(hideRunnable, HIDE_AFTER_MS); }
             checkAccepted(texts, now);
+            logUnreadScreen(items, texts, now);
             return;
         }
         handler.removeCallbacks(hideRunnable);
@@ -124,6 +125,30 @@ public class OfferService extends AccessibilityService {
         if (profile.learningMode) store.appendLearning(dump(items, offer));
         checkAlertColour(items, offer, profile, goal);
         if (e.headingHome) computeHomeDelta(e, profile);
+    }
+
+    private long lastUnreadLog;
+    private int lastUnreadHash;
+
+    /** Learning mode: also save Uber screens that look like an offer but could not be read, to fix the reader. */
+    private void logUnreadScreen(List<Item> items, List<String> texts, long now) {
+        if (now - lastUnreadLog < 4000) return;
+        String all = String.join(" ", texts);
+        boolean looksLikeOffer = all.matches("(?is).*\\d+\\s*min.*") && all.matches("(?is).*\\d\\s*km.*")
+                && (all.contains("CRC") || all.contains("₡"));
+        if (!looksLikeOffer) return;
+        int h = all.hashCode();
+        if (h == lastUnreadHash) return;
+        Profile p = store.profile();
+        if (!p.learningMode) return;
+        lastUnreadLog = now;
+        lastUnreadHash = h;
+        StringBuilder sb = new StringBuilder("NOT READ (looks like an offer)\n");
+        for (Item it : items) {
+            sb.append(it.cls.replace("android.widget.", "")).append(" | ").append(it.id).append(" | ")
+                    .append(it.bounds.toShortString()).append(" | ").append(it.text.replace('\n', ' ')).append('\n');
+        }
+        store.appendLearning(sb.toString());
     }
 
     private static int hourNow() { return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); }
