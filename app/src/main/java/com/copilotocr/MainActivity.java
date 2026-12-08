@@ -1079,7 +1079,12 @@ public class MainActivity extends Activity {
         map.setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK);
         map.setMultiTouchControls(true);
         map.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
-        map.getOverlayManager().getTilesOverlay().setColorFilter(org.osmdroid.views.overlay.TilesOverlay.INVERTED_COLORS);
+        // Invert and dim the light OSM tiles into a dark map
+        map.getOverlayManager().getTilesOverlay().setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
+                -0.8f, 0, 0, 0, 215,
+                0, -0.8f, 0, 0, 220,
+                0, 0, -0.8f, 0, 228,
+                0, 0, 0, 1, 0}));
         map.getController().setZoom(11.5);
         map.getController().setCenter(new org.osmdroid.util.GeoPoint(9.985, -84.17)); // Alajuela – San José
         map.setOnTouchListener((v, ev) -> { v.getParent().requestDisallowInterceptTouchEvent(true); return false; });
