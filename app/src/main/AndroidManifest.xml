@@ -4,6 +4,7 @@
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Only usable after a one-time manual ADB grant; lets the app turn its own reader back on. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"

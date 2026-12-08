@@ -15,6 +15,8 @@ public class Offer {
     public int riderTrips = -1;  // rider completed trips, -1 = not shown
     public boolean verified;
     public boolean cash;         // Uber marks the trip as cash ("Efectivo")
+    /** Uber's own "Zona de alerta" (warning icon / brown address) on the pickup or drop-off. */
+    public boolean uberAlertPickup, uberAlertDropoff;
     public String pickupLoc = "";
     public String dropoffLoc = "";
 

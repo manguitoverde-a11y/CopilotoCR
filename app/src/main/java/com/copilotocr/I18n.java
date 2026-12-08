@@ -188,6 +188,77 @@ public final class I18n {
         put("ready", "Listo", "Done", "Pronto");
         put("pill", "Copiloto activo", "Copiloto on", "Copiloto ativo");
 
+
+        // ---------- v6: compact card, daily goal, alerts ----------
+        put("excellent", "EXCELENTE", "EXCELLENT", "EXCELENTE");
+        put("v_excellent", "Excelente", "Excellent", "Excelente");
+        put("you_keep", "te quedan {0}", "you keep {0}", "sobram {0}");
+        put("v_keep", "Te quedan {0}", "You keep {0}", "Sobram {0}");
+        put("per_hour_line", "≈ {0} por hora · meta {1}", "≈ {0} per hour · goal {1}", "≈ {0} por hora · meta {1}");
+        put("boost_short", "+{0} dinámica", "+{0} surge", "+{0} dinâmica");
+        put("pickup_far", "recogida lejos", "far pickup", "busca longe");
+        put("uber_alert", "Uber marca la {0} como zona de alerta", "Uber flags the {0} as an alert zone", "A Uber marca a {0} como zona de alerta");
+        put("v_uber_alert", "Zona de alerta de Uber", "Uber alert zone", "Zona de alerta da Uber");
+        put("home_closer", "te acerca {0} km a casa", "{0} km closer to home", "te aproxima {0} km de casa");
+        put("home_further", "te aleja {0} km de casa", "{0} km further from home", "te afasta {0} km de casa");
+        put("rider_new", "Usuario nuevo · sin viajes", "New rider · no trips", "Passageiro novo · sem viagens");
+        put("daily_goal", "Meta del día, ₡", "Daily goal, ₡", "Meta do dia, ₡");
+        put("goal_progress", "{0} de {1} hoy", "{0} of {1} today", "{0} de {1} hoje");
+        put("goal_left", "faltan {0}", "{0} to go", "faltam {0}");
+        put("goal_done", "meta cumplida", "goal reached", "meta cumprida");
+        put("goal_notice", "Meta cumplida. Rumbo a casa activado.", "Goal reached. Heading home is on.", "Meta cumprida. Indo pra casa ativado.");
+        put("heading_auto", "Se activa solo al cumplir la meta del día", "Turns on by itself when you reach your daily goal", "Ativa sozinho ao cumprir a meta do dia");
+        put("per_hour_today", "por hora", "per hour", "por hora");
+        put("uber_ready", "Uber Driver listo", "Uber Driver ready", "Uber Driver pronto");
+        put("all_ready", "Todo listo", "All set", "Tudo pronto");
+        put("tile_vehicle_sub_e", "Eléctrico · {0} km/kWh", "Electric · {0} km/kWh", "Elétrico · {0} km/kWh");
+        put("tile_vehicle_sub", "{0} · {1} km/l", "{0} · {1} km/l", "{0} · {1} km/l");
+        put("tile_zones_sub", "{0} zonas", "{0} zones", "{0} zonas");
+        put("tile_rules_sub_cash", "Sin efectivo", "No cash", "Sem dinheiro");
+        put("tile_rules_sub", "Metas y alertas", "Goals and alerts", "Metas e alertas");
+        put("tile_history_sub", "Mejores destinos", "Best places", "Melhores destinos");
+        put("setup_title", "Deja todo listo\nen 2 minutos", "Get set up\nin 2 minutes", "Deixe tudo pronto\nem 2 minutos");
+        put("setup_sub", "Toca cada paso. Copiloto te lleva a la pantalla correcta.", "Tap each step. Copiloto takes you to the right screen.", "Toque cada passo. O Copiloto leva você à tela certa.");
+        put("step", "Paso {0} de {1}", "Step {0} of {1}", "Passo {0} de {1}");
+        put("step_reader", "Activar el lector", "Turn on the reader", "Ativar o leitor");
+        put("step_reader_sub", "Lee las ofertas de Uber", "Reads Uber offers", "Lê as ofertas da Uber");
+        put("step_battery_sub", "Evita que se apague al bloquear", "Keeps it on when the screen locks", "Evita que desligue ao bloquear");
+        put("step_vehicle", "Tu vehículo", "Your vehicle", "Seu veículo");
+        put("step_vehicle_sub", "Para calcular tu ganancia real", "To work out your real earnings", "Para calcular seu ganho real");
+        put("step_home", "Zona de casa", "Home area", "Área de casa");
+        put("step_home_sub", "Para el modo Rumbo a casa", "For heading-home mode", "Para o modo Indo pra casa");
+        put("optional", "opcional", "optional", "opcional");
+        put("later", "Hacerlo después", "Do it later", "Fazer depois");
+        put("privacy", "Copiloto solo lee la oferta. Nunca acepta, rechaza ni toca nada por ti, y tus datos no salen del teléfono.",
+                "Copiloto only reads the offer. It never accepts, declines or taps anything for you, and your data stays on this phone.",
+                "O Copiloto só lê a oferta. Nunca aceita, recusa nem toca em nada por você, e seus dados não saem do celular.");
+        put("open_step", "Abrir", "Open", "Abrir");
+        put("vehicle_q", "¿Con qué manejas?", "What do you drive?", "Com o que você dirige?");
+        put("efficiency", "Rendimiento", "Efficiency", "Rendimento");
+        put("energy_price", "Precio de la energía", "Energy price", "Preço da energia");
+        put("maintenance", "Mantenimiento", "Maintenance", "Manutenção");
+        put("goal_hour", "Meta por hora", "Hourly goal", "Meta por hora");
+        put("usd_hint", "5.000 ≈ US$10 por hora", "5,000 ≈ US$10 per hour", "5.000 ≈ US$10 por hora");
+        put("zones_sub", "Te avisamos cuando una recogida o un destino cae en una de tus zonas. Las alertas de Uber se detectan solas.",
+                "We warn you when a pickup or drop-off is in one of your zones. Uber's own alerts are detected automatically.",
+                "Avisamos quando uma busca ou destino cai em uma das suas zonas. Os alertas da Uber são detectados sozinhos.");
+        put("quick_add", "Agregar rápido", "Quick add", "Adicionar rápido");
+        put("quick_add_hint", "Lugares de tus últimas ofertas. Toca uno para marcarlo.", "Places from your recent offers. Tap one to mark it.", "Lugares das suas últimas ofertas. Toque em um para marcar.");
+        put("mark_how", "¿Qué tan preciso?", "How precise?", "Quão preciso?");
+        put("mark_exact", "Solo este barrio", "This neighbourhood only", "Só este bairro");
+        put("mark_district", "Todo el distrito", "Whole district", "Todo o distrito");
+        put("mark_canton", "Todo el cantón", "Whole canton", "Todo o cantão");
+        put("zone_place", "Lugar exacto, como lo escribe Uber (BARRIO - DISTRITO - CANTÓN)", "Exact place, as Uber writes it (NEIGHBOURHOOD - DISTRICT - CANTON)", "Lugar exato, como a Uber escreve (BAIRRO - DISTRITO - CANTÃO)");
+        put("learning", "Modo aprendizaje", "Learning mode", "Modo aprendizado");
+        put("learning_hint", "Guarda cómo Uber arma cada oferta para afinar la detección de alertas. Exporta el registro y envíalo.",
+                "Saves how Uber builds each offer to tune alert detection. Export the log and send it.",
+                "Salva como a Uber monta cada oferta para ajustar a detecção de alertas. Exporte o registro e envie.");
+        put("export_log", "Exportar registro", "Export log", "Exportar registro");
+        put("home_place", "Tu zona de casa: lugares como los escribe Uber, separados por coma", "Your home area: places as Uber writes them, comma-separated", "Sua área de casa: lugares como a Uber escreve, separados por vírgula");
+        put("home_example", "Ej: ALAJUELA - ALAJUELA, SAN RAFAEL - ALAJUELA", "E.g. ALAJUELA - ALAJUELA, SAN RAFAEL - ALAJUELA", "Ex: ALAJUELA - ALAJUELA, SAN RAFAEL - ALAJUELA");
+        put("goals", "Metas", "Goals", "Metas");
+        put("safety", "Seguridad", "Safety", "Segurança");
+
         // ---------- history ----------
         put("best_places", "Mejores destinos", "Best drop-off places", "Melhores destinos");
         put("best_empty", "Se necesitan 3 ofertas o más al mismo lugar", "Needs 3+ offers to the same place", "Precisa de 3+ ofertas para o mesmo lugar");

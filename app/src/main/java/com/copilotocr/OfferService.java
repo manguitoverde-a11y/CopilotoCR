@@ -1,15 +1,24 @@
 package com.copilotocr;
 
 import android.accessibilityservice.AccessibilityService;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.media.AudioAttributes;
-import android.speech.tts.TextToSpeech;
+import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.HardwareBuffer;
+import android.media.AudioAttributes;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.content.res.ColorStateList;
+import android.speech.tts.TextToSpeech;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,28 +26,49 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
- * Reads the Uber Driver offer card through Android's accessibility service and shows a
- * verdict card at the top of the screen. It only READS: it never taps, accepts or declines,
- * and the overlay is not touchable, so it can't block Uber's buttons.
+ * Reads the Uber Driver offer card through Android's accessibility service and shows a compact
+ * verdict card at the top of the screen. It only READS: it never taps, accepts or declines, and the
+ * card can't be touched, so it can't block Uber's buttons.
  */
 public class OfferService extends AccessibilityService {
     static final String UBER_DRIVER = "com.ubercab.driver";
-    private static final long MIN_INTERVAL_MS = 250, HIDE_AFTER_MS = 1500;
+    private static final long MIN_INTERVAL_MS = 250, HIDE_AFTER_MS = 1500, ACCEPT_WINDOW_MS = 90_000;
+    /** Words Uber shows once a trip has been accepted (heading to the pickup, starting the trip). */
+    private static final Pattern ACCEPTED = Pattern.compile(
+            "recoger a|recogiendo|llegaste|iniciar viaje|deslizar para iniciar|confirmar recogida|"
+                    + "pick up |picking up|arrived|start trip|swipe to start|buscar|embarque|iniciar corrida", Pattern.CASE_INSENSITIVE);
+
+    // Palette (matches the app)
+    private static final int TXT = 0xFFEEF1F5, SUB = 0xFF8B93A1, MINT = 0xFF2BD4A4, AMBER = 0xFFFBBF24,
+            ROSE = 0xFFF87171, TRACK = 0xFF242830, GLASS = 0xF00E1013, DANGER_BG = 0xF2B3261E, SUN = 0xFFF9F871;
+    private static final int[] RAINBOW = {0xFFFF5F6D, 0xFFFFC371, 0xFFF9F871, 0xFF3DDC97, 0xFF38BDF8, 0xFFA78BFA, 0xFFF472B6};
 
     private WindowManager wm;
-    private LinearLayout card;
     private Store store;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private View card;
     private String lastSignature = "";
     private long lastRun;
+    private Evaluation current;
+    private long currentRowId = -1, offerGoneAt = 0, pendingRowId = -1;
     private final Runnable hideRunnable = this::hide;
+
+    /** One visible node: its text (icons are prefixed with OfferParser.ICON) and where it is on screen. */
+    private static final class Item {
+        final String text; final Rect bounds; final String cls; final String id;
+        Item(String text, Rect bounds, String cls, String id) { this.text = text; this.bounds = bounds; this.cls = cls; this.id = id; }
+    }
 
     @Override protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -52,26 +82,31 @@ public class OfferService extends AccessibilityService {
         if (now - lastRun < MIN_INTERVAL_MS) return;
         lastRun = now;
 
-        List<String> texts = new ArrayList<>();
+        List<Item> items = new ArrayList<>();
         try {
             List<AccessibilityWindowInfo> windows = getWindows();
             if (windows != null) {
                 for (AccessibilityWindowInfo w : windows) {
                     AccessibilityNodeInfo root = w.getRoot();
                     if (root != null && root.getPackageName() != null
-                            && UBER_DRIVER.contentEquals(root.getPackageName())) collect(root, texts, 0);
+                            && UBER_DRIVER.contentEquals(root.getPackageName())) collect(root, items, 0);
                 }
             }
-            if (texts.isEmpty()) {
+            if (items.isEmpty()) {
                 AccessibilityNodeInfo root = getRootInActiveWindow();
                 if (root != null && root.getPackageName() != null
-                        && UBER_DRIVER.contentEquals(root.getPackageName())) collect(root, texts, 0);
+                        && UBER_DRIVER.contentEquals(root.getPackageName())) collect(root, items, 0);
             }
         } catch (Exception ignored) {}
+        if (items.isEmpty()) return;
 
+        List<String> texts = new ArrayList<>();
+        for (Item it : items) texts.add(it.text);
         Offer offer = OfferParser.parse(texts);
+
         if (offer == null) {
             if (card != null) { handler.removeCallbacks(hideRunnable); handler.postDelayed(hideRunnable, HIDE_AFTER_MS); }
+            checkAccepted(texts, now);
             return;
         }
         handler.removeCallbacks(hideRunnable);
@@ -79,30 +114,373 @@ public class OfferService extends AccessibilityService {
         lastSignature = offer.signature();
 
         Profile profile = store.profile();
-        Evaluation e = Evaluation.of(offer, profile, store.zones());
+        boolean goal = store.goalReachedToday(profile);
+        Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal);
+        current = e;
         show(e);
         speak(e.spoken(profile.voiceMode), profile.lang);
-        try { store.log(e); } catch (Exception ignored) {}
+        try { currentRowId = store.log(e); } catch (Exception ex) { currentRowId = -1; }
+
+        if (profile.learningMode) store.appendLearning(dump(items, offer));
+        checkAlertColour(items, offer, profile, goal);
+        if (e.headingHome) computeHomeDelta(e, profile);
+    }
+
+    private static int hourNow() { return java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); }
+
+    private void collect(AccessibilityNodeInfo node, List<Item> out, int depth) {
+        if (node == null || depth > 40 || out.size() > 400) return;
+        CharSequence t = node.getText();
+        CharSequence d = node.getContentDescription();
+        String text = null;
+        if (t != null && t.length() > 0) text = t.toString();
+        else if (d != null && d.length() > 0) text = (node.getChildCount() == 0 ? OfferParser.ICON : "") + d;
+        if (text != null) {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            out.add(new Item(text, r, node.getClassName() == null ? "" : node.getClassName().toString(),
+                    node.getViewIdResourceName() == null ? "" : node.getViewIdResourceName()));
+        }
+        for (int i = 0; i < node.getChildCount(); i++) collect(node.getChild(i), out, depth + 1);
+    }
+
+    // ---------------- accepted trips & daily goal ----------------
+    private void checkAccepted(List<String> texts, long now) {
+        if (currentRowId > 0 && offerGoneAt == 0) { offerGoneAt = now; pendingRowId = currentRowId; currentRowId = -1; }
+        if (pendingRowId <= 0) return;
+        if (now - offerGoneAt > ACCEPT_WINDOW_MS) { pendingRowId = -1; offerGoneAt = 0; return; }
+        for (String s : texts) {
+            if (ACCEPTED.matcher(s).find()) {
+                store.markAccepted(pendingRowId, true);
+                pendingRowId = -1; offerGoneAt = 0;
+                Profile p = store.profile();
+                if (store.goalReachedToday(p) && !store.goalNoticeShownToday()) {
+                    store.setGoalNoticeShownToday();
+                    vibrate(250);
+                    showPill(I18n.t(p.lang, "goal_notice"), true);
+                }
+                return;
+            }
+        }
+    }
+
+    private void vibrate(long ms) {
+        try {
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v != null) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) {}
+    }
+
+    // ---------------- Uber's alert zones: the brown address check ----------------
+    /** Second, independent check: Uber paints alert-zone addresses brown/orange. Android 11+ only. */
+    private void checkAlertColour(List<Item> items, Offer offer, Profile profile, boolean goal) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        Rect pick = null, drop = null;
+        for (Item it : items) {
+            if (pick == null && it.text.equals(offer.pickupLoc)) pick = it.bounds;
+            else if (drop == null && it.text.equals(offer.dropoffLoc)) drop = it.bounds;
+        }
+        if (pick == null && drop == null) return;
+        final Rect fp = pick, fd = drop;
+        final String sig = offer.signature();
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult result) {
+                    HardwareBuffer hb = result.getHardwareBuffer();
+                    try {
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
+                        if (hw == null) return;
+                        Bitmap bmp = hw.copy(Bitmap.Config.ARGB_8888, false);
+                        boolean ap = fp != null && brownish(bmp, fp);
+                        boolean ad = fd != null && brownish(bmp, fd);
+                        bmp.recycle();
+                        if (profile.learningMode) store.appendLearning("colour check: pickup=" + ap + " dropoff=" + ad);
+                        if ((ap && !offer.uberAlertPickup) || (ad && !offer.uberAlertDropoff)) {
+                            offer.uberAlertPickup |= ap;
+                            offer.uberAlertDropoff |= ad;
+                            if (sig.equals(lastSignature) && card != null) {
+                                Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal);
+                                current = e;
+                                show(e);
+                                speak(e.spoken(profile.voiceMode), profile.lang);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        hb.close();
+                    }
+                }
+
+                @Override public void onFailure(int errorCode) {}
+            });
+        } catch (Exception ignored) {}
+    }
+
+    /** Counts saturated brown/orange pixels inside the address box. Normal text is grey/black/white. */
+    private static boolean brownish(Bitmap bmp, Rect r) {
+        int x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
+        int x1 = Math.min(bmp.getWidth(), r.right), y1 = Math.min(bmp.getHeight(), r.bottom);
+        if (x1 <= x0 || y1 <= y0) return false;
+        float[] hsv = new float[3];
+        int hits = 0;
+        for (int y = y0; y < y1; y += 2) {
+            for (int x = x0; x < x1; x += 2) {
+                Color.colorToHSV(bmp.getPixel(x, y), hsv);
+                if (hsv[0] >= 15 && hsv[0] <= 50 && hsv[1] >= 0.35f && hsv[2] >= 0.25f && hsv[2] <= 0.9f) hits++;
+            }
+        }
+        return hits >= 12;
+    }
+
+    private static String dump(List<Item> items, Offer o) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date()))
+                .append(" alertPickup=").append(o.uberAlertPickup).append(" alertDropoff=").append(o.uberAlertDropoff).append('\n');
+        for (Item it : items) {
+            sb.append(it.cls.replace("android.widget.", "")).append(" | ").append(it.id).append(" | ")
+                    .append(it.bounds.toShortString()).append(" | ").append(it.text.replace('\n', ' ')).append('\n');
+        }
+        return sb.toString();
+    }
+
+    // ---------------- closer to / further from home ----------------
+    private void computeHomeDelta(Evaluation e, Profile p) {
+        String home = Geo.homePlace(p);
+        if (home == null || e.offer.pickupLoc.isEmpty() || e.offer.dropoffLoc.isEmpty()) return;
+        final String sig = e.offer.signature();
+        new Thread(() -> {
+            double[] h = Geo.point(this, store, home);
+            double[] a = Geo.point(this, store, e.offer.pickupLoc);
+            double[] b = Geo.point(this, store, e.offer.dropoffLoc);
+            if (h == null || a == null || b == null) return;
+            double delta = Geo.km(a, h) - Geo.km(b, h);
+            handler.post(() -> {
+                if (current == e && sig.equals(lastSignature) && card != null) {
+                    e.setHomeDelta(delta);
+                    show(e);
+                }
+            });
+        }).start();
+    }
+
+    // ---------------- compact card ----------------
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private TextView text(String s, float sp, int color, boolean bold) {
+        TextView tv = new TextView(this);
+        tv.setText(s);
+        tv.setTextColor(color);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        return tv;
+    }
+
+    private ImageView icon(int res, int color, int sizeDp) {
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(res);
+        iv.setImageTintList(ColorStateList.valueOf(color));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return iv;
+    }
+
+    private GradientDrawable shape(int color, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radius));
+        return g;
+    }
+
+    private WindowManager.LayoutParams overlayParams() {
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP;
+        lp.y = dp(36);
+        lp.horizontalMargin = 0.03f;
+        return lp;
+    }
+
+    private void show(Evaluation e) {
+        removeCard();
+        boolean danger = Evaluation.RISK_DANGER.equals(e.risk);
+        boolean excellent = Evaluation.EXCELLENT.equals(e.verdict);
+        boolean homeMode = e.headingHome && e.homeDeltaKm != null && e.homeDeltaKm >= 0.5 && e.isGoodOrBetter();
+        int accent = excellent ? SUN : Evaluation.GOOD.equals(e.verdict) ? MINT
+                : Evaluation.MARGINAL.equals(e.verdict) ? AMBER : SUB;
+        Offer o = e.offer;
+
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        if (danger) {
+            inner.setBackground(shape(DANGER_BG, 20));
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            inner.addView(row);
+            boolean cash = o.cash && !e.riskLines.isEmpty() && e.riskLines.get(0).contains("💵");
+            row.addView(icon(cash ? R.drawable.ic_cash_off : R.drawable.ic_alert, Color.WHITE, 22));
+            TextView title = text(e.riskLines.isEmpty() ? e.verdictWord() : e.riskLines.get(0).replace("💵 ", ""), 17, Color.WHITE, true);
+            title.setPadding(dp(10), 0, dp(8), 0);
+            row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView amount = text(Text.crc(e.net), 15, Color.WHITE, false);
+            amount.setAlpha(0.85f);
+            row.addView(amount);
+            for (int i = 1; i < e.riskLines.size() && i < 3; i++) {
+                TextView l = text(e.riskLines.get(i), 13, Color.WHITE, false);
+                l.setAlpha(0.9f);
+                l.setPadding(dp(32), dp(4), 0, 0);
+                inner.addView(l);
+            }
+        } else {
+            inner.setBackground(shape(excellent ? 0xFF0E1013 : GLASS, excellent ? 18 : 20));
+            if (homeMode) {
+                TextView tag = text(I18n.t(e.lang, "goal_done").toUpperCase(Locale.ROOT) + " · "
+                        + I18n.t(e.lang, "heading_off").toUpperCase(Locale.ROOT), 11, MINT, true);
+                tag.setLetterSpacing(0.08f);
+                tag.setPadding(dp(8), dp(3), dp(8), dp(3));
+                tag.setBackground(shape(0x1F2BD4A4, 8));
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                tp.bottomMargin = dp(8);
+                inner.addView(tag, tp);
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            inner.addView(row);
+            int ic = homeMode ? R.drawable.ic_house : excellent ? R.drawable.ic_star
+                    : Evaluation.GOOD.equals(e.verdict) ? R.drawable.ic_check_circle
+                    : Evaluation.MARGINAL.equals(e.verdict) ? R.drawable.ic_minus_circle : R.drawable.ic_x_circle;
+            row.addView(icon(ic, homeMode ? MINT : accent, 22));
+            TextView amount = text(Text.crc(e.net), 30, TXT, true);
+            amount.setPadding(dp(10), 0, 0, 0);
+            row.addView(amount, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            LinearLayout right = new LinearLayout(this);
+            right.setOrientation(LinearLayout.VERTICAL);
+            right.setGravity(Gravity.END);
+            row.addView(right);
+            right.addView(text(o.totalMin + " min · " + Math.round(o.totalKm) + " km", 13, SUB, false));
+            String side = e.sideNote();
+            if (side != null && !side.isEmpty()) {
+                int c = homeMode ? MINT : excellent ? SUN : (e.homeDeltaKm != null && e.homeDeltaKm <= -0.5) ? AMBER : SUB;
+                right.addView(text(side, 13, c, false));
+            }
+            inner.addView(goalBar(e, excellent, homeMode ? MINT : accent));
+            // Rider line
+            boolean riderFlag = Evaluation.RISK_CAUTION.equals(e.risk);
+            LinearLayout rider = new LinearLayout(this);
+            rider.setGravity(Gravity.CENTER_VERTICAL);
+            rider.setPadding(0, dp(10), 0, 0);
+            rider.addView(icon(R.drawable.ic_star, riderFlag ? AMBER : SUB, 13));
+            TextView rt = text(riderFlag && !e.riskLines.isEmpty() ? e.riskLines.get(0) : e.riderLine(), 12, riderFlag ? AMBER : SUB, false);
+            rt.setPadding(dp(6), 0, 0, 0);
+            rider.addView(rt);
+            inner.addView(rider);
+        }
+
+        View root = inner;
+        if (excellent && !danger) {
+            FrameLayout frame = new FrameLayout(this);
+            GradientDrawable rainbow = new GradientDrawable(GradientDrawable.Orientation.TL_BR, RAINBOW);
+            rainbow.setCornerRadius(dp(20));
+            frame.setBackground(rainbow);
+            frame.setPadding(dp(2), dp(2), dp(2), dp(2));
+            frame.addView(inner);
+            root = frame;
+        } else if (!danger && homeMode) {
+            ((GradientDrawable) inner.getBackground()).setStroke(dp(1), 0x802BD4A4);
+        } else if (Evaluation.RISK_CAUTION.equals(e.risk)) {
+            ((GradientDrawable) inner.getBackground()).setStroke(dp(2), AMBER);
+        }
+        card = root;
+        try { wm.addView(card, overlayParams()); } catch (Exception ex) { card = null; }
+    }
+
+    /** Progress bar: the white mark is the hourly goal (at 50%); a full bar is twice the goal. */
+    private View goalBar(Evaluation e, boolean excellent, int color) {
+        FrameLayout box = new FrameLayout(this);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14));
+        bp.topMargin = dp(9);
+        box.setLayoutParams(bp);
+
+        LinearLayout track = new LinearLayout(this);
+        track.setBackground(shape(TRACK, 4));
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), Gravity.CENTER_VERTICAL);
+        box.addView(track, tp);
+        float f = (float) e.barFraction();
+        View fill = new View(this);
+        GradientDrawable g = excellent ? new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, RAINBOW) : new GradientDrawable();
+        if (!excellent) g.setColor(color);
+        g.setCornerRadius(dp(4));
+        fill.setBackground(g);
+        track.addView(fill, new LinearLayout.LayoutParams(0, dp(8), f));
+        track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(8), 1f - f));
+
+        View mark = new View(this);
+        mark.setBackground(shape(TXT, 1));
+        box.addView(mark, new FrameLayout.LayoutParams(dp(2), dp(14), Gravity.CENTER));
+        return box;
+    }
+
+    // ---------------- "Copiloto on" pill / notices ----------------
+    private long lastUberSeen;
+    private View pill;
+    private final Runnable hidePill = () -> {
+        if (pill != null) { try { wm.removeView(pill); } catch (Exception ignored) {} pill = null; }
+    };
+
+    private void maybeShowPill(AccessibilityEvent event) {
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null || !UBER_DRIVER.contentEquals(pkg)) return;
+        long now = SystemClock.uptimeMillis();
+        boolean fresh = lastUberSeen == 0 || now - lastUberSeen > 5 * 60 * 1000L;
+        lastUberSeen = now;
+        if (fresh) showPill(I18n.t(store.lang(), "pill"), false);
+    }
+
+    private void showPill(String message, boolean longer) {
+        if (wm == null) return;
+        hidePill.run();
+        handler.removeCallbacks(hidePill);
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(16), dp(8), dp(16), dp(8));
+        GradientDrawable g = shape(GLASS, 20);
+        g.setStroke(dp(1), 0x992BD4A4);
+        box.setBackground(g);
+        View dot = new View(this);
+        dot.setBackground(shape(MINT, 4));
+        box.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        TextView tv = text(message, 14, TXT, true);
+        tv.setPadding(dp(8), 0, 0, 0);
+        box.addView(tv);
+        WindowManager.LayoutParams lp = overlayParams();
+        lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
+        lp.horizontalMargin = 0;
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        try { wm.addView(box, lp); pill = box; handler.postDelayed(hidePill, longer ? 4000 : 2500); } catch (Exception ignored) {}
     }
 
     // ---------------- optional voice (OFF unless the driver turns it on) ----------------
     private TextToSpeech tts;
     private boolean ttsReady;
-    private String pendingSpeech, pendingLang = I18n.ES;
+    private String pendingSpeech, pendingLang = I18n.ES, ttsLang = "";
 
-    private String ttsLang = "";
-
-    private static java.util.Locale localeFor(String lang) {
-        if (I18n.EN.equals(lang)) return java.util.Locale.US;
-        if (I18n.PT.equals(lang)) return new java.util.Locale("pt", "BR");
-        return new java.util.Locale("es", "MX"); // widely installed Latin American Spanish voice
+    private static Locale localeFor(String lang) {
+        if (I18n.EN.equals(lang)) return Locale.US;
+        if (I18n.PT.equals(lang)) return new Locale("pt", "BR");
+        return new Locale("es", "MX");
     }
 
     private void applyLang(String lang) {
         if (!ttsReady || lang.equals(ttsLang)) return;
         int r = tts.setLanguage(localeFor(lang));
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            if (I18n.ES.equals(lang)) tts.setLanguage(new java.util.Locale("es"));
+        if ((r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) && I18n.ES.equals(lang)) {
+            tts.setLanguage(new Locale("es"));
         }
         ttsLang = lang;
     }
@@ -131,119 +509,7 @@ public class OfferService extends AccessibilityService {
         }
     }
 
-    private void collect(AccessibilityNodeInfo node, List<String> out, int depth) {
-        if (node == null || depth > 40 || out.size() > 400) return;
-        CharSequence t = node.getText();
-        if (t != null && t.length() > 0) out.add(t.toString());
-        else {
-            CharSequence d = node.getContentDescription();
-            if (d != null && d.length() > 0) out.add(d.toString());
-        }
-        for (int i = 0; i < node.getChildCount(); i++) collect(node.getChild(i), out, depth + 1);
-    }
-
-    // ---------------- overlay ----------------
-    private int dp(float v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
-    }
-
-    private static final int TXT = 0xFFF2F3F5, SUB = 0xFFB4BAC2, MINT = 0xFF3DDC97, AMBER = 0xFFF5B84B,
-            ROSE = 0xFFFF6B6B, GREY = 0xFF9AA3AD;
-
-    private TextView line(String s, float sp, int color, String family) {
-        TextView tv = new TextView(this);
-        tv.setText(s);
-        tv.setTextColor(color);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        tv.setTypeface(android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL));
-        return tv;
-    }
-
-    private WindowManager.LayoutParams overlayParams() {
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP;
-        lp.y = dp(36);
-        lp.horizontalMargin = 0.03f;
-        return lp;
-    }
-
-    /** Minimal card: dark glass, a thin colour bar, one big number. Danger turns the whole card red. */
-    private void show(Evaluation e) {
-        removeCard();
-        boolean danger = Evaluation.RISK_DANGER.equals(e.risk);
-        int accent = Evaluation.GOOD.equals(e.verdict) ? MINT : Evaluation.MARGINAL.equals(e.verdict) ? AMBER : GREY;
-        if (danger) accent = TXT;
-
-        card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(danger ? 0xF2B3261E : 0xEB141618);
-        shape.setCornerRadius(dp(22));
-        if (Evaluation.RISK_CAUTION.equals(e.risk)) shape.setStroke(dp(2), AMBER);
-        card.setBackground(shape);
-        card.setPadding(dp(14), dp(14), dp(18), dp(14));
-
-        View bar = new View(this);
-        GradientDrawable barShape = new GradientDrawable();
-        barShape.setColor(accent);
-        barShape.setCornerRadius(dp(3));
-        bar.setBackground(barShape);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(5), ViewGroup.LayoutParams.MATCH_PARENT);
-        bp.rightMargin = dp(14);
-        card.addView(bar, bp);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
-        for (String r : e.riskLines) col.addView(line(r, 16, TXT, "sans-serif-medium"));
-        TextView verdict = line(e.verdictWord(), 12, danger ? TXT : accent, "sans-serif-medium");
-        verdict.setLetterSpacing(0.15f);
-        if (!e.riskLines.isEmpty()) verdict.setPadding(0, dp(8), 0, 0);
-        col.addView(verdict);
-        col.addView(line(Text.crc(e.netPerHour) + " /h", 34, TXT, "sans-serif-light"));
-        col.addView(line(e.detail(), 13, danger ? TXT : SUB, "sans-serif"));
-        for (String n : e.notes) col.addView(line(n, 13, danger ? TXT : SUB, "sans-serif"));
-
-        try { wm.addView(card, overlayParams()); } catch (Exception ex) { card = null; }
-    }
-
-    // ---------------- "Copiloto on" pill when Uber Driver opens ----------------
-    private long lastUberSeen;
-    private View pill;
-    private final Runnable hidePill = () -> {
-        if (pill != null) { try { wm.removeView(pill); } catch (Exception ignored) {} pill = null; }
-    };
-
-    private void maybeShowPill(AccessibilityEvent event) {
-        CharSequence pkg = event.getPackageName();
-        if (pkg == null || !UBER_DRIVER.contentEquals(pkg)) return;
-        long now = SystemClock.uptimeMillis();
-        boolean fresh = lastUberSeen == 0 || now - lastUberSeen > 5 * 60 * 1000L;
-        lastUberSeen = now;
-        if (!fresh || pill != null || wm == null) return;
-        TextView tv = line("●  " + I18n.t(store.lang(), "pill"), 14, TXT, "sans-serif-medium");
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xEB141618);
-        g.setCornerRadius(dp(20));
-        g.setStroke(dp(1), MINT);
-        tv.setBackground(g);
-        tv.setPadding(dp(16), dp(8), dp(16), dp(8));
-        android.text.SpannableString sp = new android.text.SpannableString(tv.getText());
-        sp.setSpan(new android.text.style.ForegroundColorSpan(MINT), 0, 1, 0);
-        tv.setText(sp);
-        WindowManager.LayoutParams lp = overlayParams();
-        lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
-        lp.horizontalMargin = 0;
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        try { wm.addView(tv, lp); pill = tv; handler.postDelayed(hidePill, 2500); } catch (Exception ignored) {}
-    }
-
+    // ---------------- lifecycle ----------------
     private void removeCard() {
         if (card != null) {
             try { wm.removeView(card); } catch (Exception ignored) {}
@@ -255,6 +521,7 @@ public class OfferService extends AccessibilityService {
     private void hide() {
         removeCard();
         lastSignature = "";
+        current = null;
     }
 
     @Override public void onInterrupt() { hide(); }

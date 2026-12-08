@@ -20,19 +20,23 @@ import java.util.Locale;
 /** Everything stays on the phone: settings and zones in SharedPreferences, offers in SQLite. */
 public class Store extends SQLiteOpenHelper {
     private final SharedPreferences prefs;
+    private final Context appContext;
 
     public Store(Context c) {
-        super(c.getApplicationContext(), "copiloto.db", null, 1);
+        super(c.getApplicationContext(), "copiloto.db", null, 2);
+        appContext = c.getApplicationContext();
         prefs = c.getApplicationContext().getSharedPreferences("copiloto", Context.MODE_PRIVATE);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE offers (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, product TEXT, fare REAL, boost REAL, "
                 + "total_min INTEGER, total_km REAL, pickup_km REAL, trip_km REAL, rating REAL, rider_trips INTEGER, "
-                + "pickup_loc TEXT, dropoff_loc TEXT, net REAL, net_per_hour REAL, verdict TEXT, risk TEXT, risk_text TEXT)");
+                + "pickup_loc TEXT, dropoff_loc TEXT, net REAL, net_per_hour REAL, verdict TEXT, risk TEXT, risk_text TEXT, accepted INTEGER DEFAULT 0)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {}
+    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
+        if (o < 2) db.execSQL("ALTER TABLE offers ADD COLUMN accepted INTEGER DEFAULT 0");
+    }
 
     // ---------- Profile ----------
     public Profile profile() {
@@ -53,6 +57,8 @@ public class Store extends SQLiteOpenHelper {
         p.headingHomeNow = prefs.getBoolean("headingHomeNow", false);
         p.voiceMode = prefs.getInt("voiceMode", Profile.VOICE_OFF);
         p.lang = lang();
+        p.dailyGoal = d("dailyGoal", p.dailyGoal);
+        p.learningMode = prefs.getBoolean("learningMode", false);
         return p;
     }
 
@@ -65,6 +71,7 @@ public class Store extends SQLiteOpenHelper {
                 .putBoolean("avoidCash", p.avoidCash).putString("homeTerms", p.homeTerms)
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
+                .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode)
                 .putBoolean("configured", true).apply();
     }
 
@@ -113,7 +120,8 @@ public class Store extends SQLiteOpenHelper {
     }
 
     // ---------- History ----------
-    public void log(Evaluation e) {
+    /** Stores the offer; returns its row id. */
+    public long log(Evaluation e) {
         Offer o = e.offer;
         ContentValues v = new ContentValues();
         v.put("ts", System.currentTimeMillis());
@@ -124,7 +132,83 @@ public class Store extends SQLiteOpenHelper {
         v.put("pickup_loc", o.pickupLoc); v.put("dropoff_loc", o.dropoffLoc);
         v.put("net", e.net); v.put("net_per_hour", e.netPerHour);
         v.put("verdict", e.verdict); v.put("risk", e.risk); v.put("risk_text", String.join("; ", e.riskLines));
-        getWritableDatabase().insert("offers", null, v);
+        return getWritableDatabase().insert("offers", null, v);
+    }
+
+    /** The driver took this offer (detected when Uber moves on to the trip screens). */
+    public void markAccepted(long id, boolean accepted) {
+        ContentValues v = new ContentValues();
+        v.put("accepted", accepted ? 1 : 0);
+        getWritableDatabase().update("offers", v, "id = ?", new String[]{String.valueOf(id)});
+    }
+
+    /** Net earned today from trips the driver accepted. */
+    public double todayEarned() {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(SUM(net),0) FROM offers WHERE accepted = 1 AND ts >= ?",
+                new String[]{String.valueOf(startOfToday())})) {
+            return c.moveToFirst() ? c.getDouble(0) : 0;
+        }
+    }
+
+    public boolean goalReachedToday(Profile p) { return p.dailyGoal > 0 && todayEarned() >= p.dailyGoal; }
+
+    /** Remembers that today's "goal reached" notice was shown. */
+    public boolean goalNoticeShownToday() {
+        return prefs.getLong("goalNoticeDay", 0) == startOfToday();
+    }
+
+    public void setGoalNoticeShownToday() { prefs.edit().putLong("goalNoticeDay", startOfToday()).apply(); }
+
+    /** Distinct places from recent offers (pickups and drop-offs), newest first. */
+    public List<String> recentPlaces(int limit) {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT pickup_loc, dropoff_loc FROM offers ORDER BY ts DESC LIMIT 60", null)) {
+            while (c.moveToNext() && set.size() < limit) {
+                for (int i = 0; i < 2; i++) {
+                    String s = c.getString(i);
+                    if (s != null && !s.trim().isEmpty()) set.add(s.trim());
+                }
+            }
+        }
+        List<String> out = new ArrayList<>(set);
+        return out.size() > limit ? out.subList(0, limit) : out;
+    }
+
+    // ---------- Learning log (how Uber builds each card) ----------
+    private java.io.File learningFile() { return new java.io.File(appContext.getFilesDir(), "learning.txt"); }
+
+    public void appendLearning(String block) {
+        try (java.io.FileWriter w = new java.io.FileWriter(learningFile(), true)) {
+            w.write(block);
+            w.write("\n----\n");
+        } catch (Exception ignored) {}
+        java.io.File f = learningFile();
+        if (f.length() > 400_000) { //keep it small: drop the oldest half
+            try {
+                String all = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+                java.nio.file.Files.write(f.toPath(), all.substring(all.length() / 2).getBytes("UTF-8"));
+            } catch (Exception ignored) {}
+        }
+    }
+
+    public String learningLog() {
+        try { return new String(java.nio.file.Files.readAllBytes(learningFile().toPath()), "UTF-8"); }
+        catch (Exception e) { return ""; }
+    }
+
+    // ---------- Geocoding cache ----------
+    public double[] cachedPoint(String key) {
+        String v = prefs.getString("geo:" + key, null);
+        if (v == null) return null;
+        if (v.isEmpty()) return new double[0];
+        String[] p = v.split(",");
+        return new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])};
+    }
+
+    public void cachePoint(String key, double[] point) {
+        prefs.edit().putString("geo:" + key, point == null || point.length < 2 ? "" : point[0] + "," + point[1]).apply();
     }
 
     public void clearHistory() { getWritableDatabase().delete("offers", null, null); }
@@ -138,7 +222,7 @@ public class Store extends SQLiteOpenHelper {
     /** Today's offers: {count, good, marginal, bad, with risk flags}. */
     public int[] todayCounts() {
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT COUNT(*), SUM(verdict='GOOD'), SUM(verdict='MARGINAL'), SUM(verdict='BAD'), SUM(risk!='NONE') FROM offers WHERE ts >= ?",
+                "SELECT COUNT(*), SUM(verdict IN ('GOOD','EXCELLENT')), SUM(verdict='MARGINAL'), SUM(verdict='BAD'), SUM(risk!='NONE') FROM offers WHERE ts >= ?",
                 new String[]{String.valueOf(startOfToday())})) {
             if (!c.moveToFirst()) return new int[5];
             return new int[]{c.getInt(0), c.getInt(1), c.getInt(2), c.getInt(3), c.getInt(4)};
@@ -167,7 +251,8 @@ public class Store extends SQLiteOpenHelper {
     }
 
     public static class Row {
-        public long ts;
+        public long id, ts;
+        public boolean accepted;
         public double fare, km, netPerHour;
         public int min;
         public String verdict, dropoff, risk;
@@ -176,11 +261,12 @@ public class Store extends SQLiteOpenHelper {
     public List<Row> recent(int limit) {
         List<Row> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT ts, fare, total_km, total_min, net_per_hour, verdict, dropoff_loc, risk FROM offers ORDER BY ts DESC LIMIT " + limit, null)) {
+                "SELECT ts, fare, total_km, total_min, net_per_hour, verdict, dropoff_loc, risk, id, accepted FROM offers ORDER BY ts DESC LIMIT " + limit, null)) {
             while (c.moveToNext()) {
                 Row r = new Row();
                 r.ts = c.getLong(0); r.fare = c.getDouble(1); r.km = c.getDouble(2); r.min = c.getInt(3);
                 r.netPerHour = c.getDouble(4); r.verdict = c.getString(5); r.dropoff = c.getString(6); r.risk = c.getString(7);
+                r.id = c.getLong(8); r.accepted = c.getInt(9) == 1;
                 out.add(r);
             }
         }

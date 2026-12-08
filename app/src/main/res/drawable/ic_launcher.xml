@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple original icon: green rounded square with a white check-shield. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#1B7F3B"
-        android:pathData="M24,4h60a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-60a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,20l26,10v20c0,17 -11,30 -26,36c-15,-6 -26,-19 -26,-36v-20z" />
-    <path
-        android:fillColor="#1B7F3B"
-        android:pathData="M48,63l-11,-11l5,-5l6,6l17,-17l5,5z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M5,0h14a5,5 0 0,1 5,5v14a5,5 0 0,1 -5,5h-14a5,5 0 0,1 -5,-5v-14a5,5 0 0,1 5,-5z" android:fillColor="#FF2BD4A4" />
+    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M12,3l7,3v5c0,4.5 -3,8.3 -7,10c-4,-1.7 -7,-5.5 -7,-10V6l7,-3z" android:strokeColor="#FF0B0D10" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        <path android:pathData="M8.5,12l2.5,2.5l4.5,-5" android:strokeColor="#FF0B0D10" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+    </group>
 </vector>

@@ -2,7 +2,6 @@ package com.copilotocr;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /** A risk zone the driver defined, matched by place names Uber prints on the card. Pure Java. */
 public class Zone {
@@ -10,7 +9,7 @@ public class Zone {
     public static final String BOTH = "BOTH", PICKUP = "PICKUP", DROPOFF = "DROPOFF";
 
     public String label = "";
-    /** Comma-separated place names, e.g. "PAVAS, LEON XIII". Accents/case don't matter. */
+    /** Comma-separated places as Uber writes them, most precise first, e.g. "PUEBLO NUEVO - ALAJUELA - ALAJUELA". */
     public String terms = "";
     public String level = DANGER;
     public String appliesTo = BOTH;
@@ -33,17 +32,37 @@ public class Zone {
         return String.format("%02d:00–%02d:00", startHour, endHour);
     }
 
-    /** True if Uber's location text ("TREJOS - SAN RAFAEL - ESCAZU") falls in this zone. */
+    /** Splits Uber's "NEIGHBOURHOOD - DISTRICT - CANTON" text into normalized parts. */
+    public static List<String> segments(String location) {
+        List<String> out = new ArrayList<>();
+        for (String s : Text.norm(location).split("\\s*[-,/·]\\s*")) {
+            String t = s.trim();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    /**
+     * Precise match. Each entry in {@link #terms} is a place written like Uber does
+     * ("PUEBLO NUEVO - ALAJUELA - ALAJUELA", "SAN RAFAEL - ALAJUELA" or just "ALAJUELITA").
+     * It matches only when its parts equal the END of the offer's place, so the canton is always
+     * anchored: "SAN RAFAEL - ALAJUELA" never matches "TREJOS - SAN RAFAEL - ESCAZU".
+     */
     public boolean matches(String location) {
-        String loc = Text.norm(location);
-        if (loc.isEmpty()) return false;
-        List<String> segments = new ArrayList<>();
-        for (String s : loc.split("[-,/]")) { String t = s.trim(); if (!t.isEmpty()) segments.add(t); }
-        for (String raw : terms.split(",")) {
-            String term = Text.norm(raw);
-            if (term.isEmpty()) continue;
-            for (String seg : segments) if (seg.equals(term)) return true;
-            if (term.length() >= 4 && Pattern.compile("\\b" + Pattern.quote(term) + "\\b").matcher(loc).find()) return true;
+        return matchesAny(terms, location);
+    }
+
+    public static boolean matchesAny(String entries, String location) {
+        List<String> loc = segments(location);
+        if (loc.isEmpty() || entries == null) return false;
+        for (String entry : entries.split(",")) {
+            List<String> want = segments(entry);
+            if (want.isEmpty() || want.size() > loc.size()) continue;
+            boolean ok = true;
+            for (int i = 1; i <= want.size(); i++) {
+                if (!want.get(want.size() - i).equals(loc.get(loc.size() - i))) { ok = false; break; }
+            }
+            if (ok) return true;
         }
         return false;
     }

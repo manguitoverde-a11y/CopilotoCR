@@ -36,6 +36,9 @@ public final class OfferParser {
     private static final Pattern TRIP = Pattern.compile("(?:Viaje|Trip|Viagem)\\s*:?\\s*" + DUR + "\\s*\\(" + N + "\\s*km\\)", CI);
     private static final Pattern RATING = Pattern.compile("(\\d[.,]\\d{1,2})\\s*\\((\\d[\\d.,]*)\\)");
     private static final Pattern PRODUCT = Pattern.compile("^(Uber\\s?[A-Za-z]+|Comfort|Flash|Moto[A-Za-z]*|Black|XL)$", CI);
+    /** Prefix the reader puts on icon descriptions (contentDescription of nodes without text). */
+    public static final String ICON = "@@icon:";
+    private static final Pattern ALERT = Pattern.compile("alerta|advert|warning|alert|peligro|precauc|cuidado|seguridad", CI);
     private static final Pattern CASH = Pattern.compile("\\b(efectivo|cash|dinheiro)\\b", CI);
     private static final Pattern HAS_DUR =Pattern.compile("\\d+\\s*min", CI);
 
@@ -46,11 +49,16 @@ public final class OfferParser {
 
     private static boolean looksLikeLocation(String s) {
         String l = s.toLowerCase(Locale.ROOT);
-        return s.length() >= 3
+        return !s.startsWith(ICON) && s.length() >= 3
                 && !HAS_DUR.matcher(s).find()
                 && !l.contains("crc") && !s.contains("₡")
                 && !l.contains("me interesa") && !l.contains("aceptar") && !l.contains("accept")
                 && s.matches(".*[A-Za-zÁÉÍÓÚÑáéíóúñ].*");
+    }
+
+    private static String nextText(List<String> lines, int i) {
+        for (int k = i + 1; k < lines.size() && k <= i + 3; k++) if (!lines.get(k).startsWith(ICON)) return lines.get(k);
+        return null;
     }
 
     /** @return the parsed offer, or null if this screen is not an offer card. */
@@ -71,6 +79,12 @@ public final class OfferParser {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             String low = line.toLowerCase(Locale.ROOT);
+            if (line.startsWith(ICON)) {
+                if (ALERT.matcher(line).find() && pickupIdx >= 0) {
+                    if (tripIdx < 0) o.uberAlertPickup = true; else o.uberAlertDropoff = true;
+                }
+                continue;
+            }
 
             Matcher m = BOOST.matcher(line);
             if (m.find()) { o.boost = Text.money(m.group(1)); continue; }
@@ -90,14 +104,16 @@ public final class OfferParser {
             m = TRIP.matcher(line);
             if (tripIdx < 0 && m.find()) {
                 o.tripMin = minutes(m, 1, 2); o.tripKm = Text.num(m.group(3)); tripIdx = i;
-                if (i + 1 < lines.size() && looksLikeLocation(lines.get(i + 1))) o.dropoffLoc = lines.get(i + 1);
+                String next = nextText(lines, i);
+                if (next != null && looksLikeLocation(next)) o.dropoffLoc = next;
                 continue;
             }
 
             m = PICKUP.matcher(line);
             if (pickupIdx < 0 && m.find()) {
                 o.pickupMin = minutes(m, 1, 2); o.pickupKm = Text.num(m.group(3)); pickupIdx = i;
-                if (i + 1 < lines.size() && looksLikeLocation(lines.get(i + 1))) o.pickupLoc = lines.get(i + 1);
+                String next = nextText(lines, i);
+                if (next != null && looksLikeLocation(next)) o.pickupLoc = next;
                 continue;
             }
 

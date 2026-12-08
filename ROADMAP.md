@@ -1,0 +1,26 @@
+# Copiloto CR — roadmap
+
+## Done
+- Offer reader (Uber Driver, Costa Rica card), net earnings after energy/maintenance/fixed costs
+- Compact card: what you keep, goal bar (white mark = hourly goal), one key note, rider line
+- Tiers: excellent (rainbow: ≥1.5× goal or good + surge), good, marginal, bad; danger = red
+- Cash = hard red (switchable)
+- Daily goal; when reached, heading-home switches on and cards show "X km closer/further from home"
+- Uber "Zonas de alerta": warning-icon label + brown/orange address colour check (Android 11+)
+- Learning mode: saves how Uber builds each card, exportable, to tune alert detection
+- Precise zones: exact neighbourhood/district/canton, canton-anchored; quick add from recent offers
+- Spanish (default), English, Portuguese; voice off by default (warnings-only / every offer)
+- Stay on: battery exemption, autostart shortcuts, ADB self-repair + 15-min watchdog
+
+## To do
+- **Real trip time tracking** — needs screenshots of 3 Uber screens: heading to pickup, trip in progress,
+  trip completed (with final amount). Gives real pickup/trip time vs Uber's estimate, waiting between trips,
+  and real ₡/h for the day. Until then, "accepted" is detected from words on Uber's screens and can be
+  corrected by tapping a trip in History.
+- **Confirm Uber alert-zone label/colour** on a real Costa Rica alert (export the learning log).
+- Vibration patterns per verdict (e.g. three quick pulses for excellent).
+- Android Auto: verdict as a messaging-style notification on the car screen.
+- Obtainium updates (no browser, fewer Play Protect prompts).
+- Weekly report: best hours, best areas, totals.
+- Charging/fuel log to replace estimated costs with real ones.
+- Adjustable card position/size.

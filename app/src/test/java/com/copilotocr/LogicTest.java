@@ -2,29 +2,26 @@ package com.copilotocr;
 
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.junit.Test;
 
 public class LogicTest {
 
     private static Profile en(Profile p) { p.lang = I18n.EN; return p; }
 
-    @Test public void spanishIsDefaultAndPortugueseWorks() {
-        Offer o = OfferParser.parse(Samples.escazu());
-        Profile p = Profile.defaults(Profile.ELECTRIC);
-        Evaluation es = Evaluation.of(o, p, Collections.emptyList(), 12);
-        assertTrue(es.headline().contains("BUENO"));
-        assertEquals("Bueno, 5600 por hora", es.spoken(Profile.VOICE_ALL));
-        assertTrue(es.notes.get(0).startsWith("La recogida es 68%"));
-        p.lang = I18n.PT;
-        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).headline().contains("BOM"));
-        o.cash = true;
-        assertEquals("💵 DINHEIRO — EVITAR", Evaluation.of(o, p, Collections.emptyList(), 12).riskLines.get(0));
+    private static Offer sample() { return OfferParser.parse(Samples.escazu()); }
+
+    private static Offer noBoost() {
+        Offer o = sample();
+        o.boost = 0;
+        return o;
     }
 
     @Test public void parsesCostaRicaCard() {
-        Offer o = OfferParser.parse(Samples.escazu());
+        Offer o = sample();
         assertNotNull(o);
         assertEquals(1837.53, o.fare, 0.001);
         assertEquals(400, o.boost, 0.001);
@@ -40,46 +37,81 @@ public class LogicTest {
         assertEquals("UberX", o.product);
         assertEquals("TREJOS - SAN RAFAEL - ESCAZU", o.pickupLoc);
         assertEquals("ESCAZU -ESCAZU", o.dropoffLoc);
+        assertFalse(o.uberAlertPickup || o.uberAlertDropoff);
     }
 
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }
 
-    @Test public void electricVsGasoline() {
-        Offer o = OfferParser.parse(Samples.escazu());
-        Evaluation ev = Evaluation.of(o, en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
-        Evaluation gas = Evaluation.of(o, en(Profile.defaults(Profile.GASOLINE)), Collections.emptyList(), 12);
-        assertEquals(Evaluation.GOOD, ev.verdict);      // ~5.600/h
-        assertEquals(Evaluation.MARGINAL, gas.verdict); // ~4.500/h
-        assertTrue(ev.notes.get(0).startsWith("Pickup is 68%"));
+    @Test public void verdictTiers() {
+        Profile ev = en(Profile.defaults(Profile.ELECTRIC));
+        Profile gas = en(Profile.defaults(Profile.GASOLINE));
+        assertEquals(Evaluation.GOOD, Evaluation.of(noBoost(), ev, Collections.emptyList(), 12).verdict);      // ~5.600/h
+        assertEquals(Evaluation.MARGINAL, Evaluation.of(noBoost(), gas, Collections.emptyList(), 12).verdict); // ~4.500/h
+        // Good + Uber surge = excellent (rainbow)
+        assertEquals(Evaluation.EXCELLENT, Evaluation.of(sample(), ev, Collections.emptyList(), 12).verdict);
+        // 1.5x the goal without surge = excellent too
+        ev.targetPerHour = 3500;
+        assertEquals(Evaluation.EXCELLENT, Evaluation.of(noBoost(), ev, Collections.emptyList(), 12).verdict);
     }
 
-    @Test public void zoneMatchingAndHours() {
+    @Test public void compactCardBits() {
+        Evaluation e = Evaluation.of(noBoost(), en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
+        assertEquals("far pickup", e.sideNote());
+        assertEquals("4.86 · 271 trips · ✓ verified", e.riderLine());
+        assertTrue(e.barFraction() > 0.5 && e.barFraction() < 0.6); // just over the goal mark
+        assertTrue(e.headline().contains("you keep ₡1.6"));
+    }
+
+    @Test public void uberAlertIconIsDetected() {
+        List<String> lines = new ArrayList<>(Samples.escazu());
+        int pick = lines.indexOf("TREJOS - SAN RAFAEL - ESCAZU");
+        lines.add(pick, OfferParser.ICON + "Advertencia");
+        Offer o = OfferParser.parse(lines);
+        assertTrue(o.uberAlertPickup);
+        assertFalse(o.uberAlertDropoff);
+        assertEquals("TREJOS - SAN RAFAEL - ESCAZU", o.pickupLoc);
+        Evaluation e = Evaluation.of(o, en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
+        assertEquals(Evaluation.RISK_DANGER, e.risk);
+        assertNotEquals(Evaluation.EXCELLENT, e.verdict); // danger never gets the rainbow
+        assertTrue(e.riskLines.get(0).contains("alert zone"));
+    }
+
+    @Test public void zonesArePreciseAndCantonAnchored() {
         Zone z = new Zone();
-        z.label = "Escazú centro"; z.terms = "Escazú"; z.appliesTo = Zone.DROPOFF;
-        z.startHour = 20; z.endHour = 5;
+        z.terms = "SAN RAFAEL - ALAJUELA";
+        assertFalse(z.matches("TREJOS - SAN RAFAEL - ESCAZU"));   // San Rafael de Escazú is NOT flagged
+        assertTrue(z.matches("LA PAZ - SAN RAFAEL - ALAJUELA"));
+        z.terms = "PUEBLO NUEVO - ALAJUELA - ALAJUELA";
+        assertTrue(z.matches("Pueblo Nuevo - Alajuela - Alajuela"));
+        assertFalse(z.matches("CRISTO REY - ALAJUELA - ALAJUELA"));
+        z.terms = "Escazú";                                         // a single name = the whole canton
         assertTrue(z.matches("ESCAZU -ESCAZU"));
-        assertFalse(z.matches("PAVAS - SAN JOSE"));
+        assertFalse(z.matches("ESCAZU - SANTA ANA"));
+    }
+
+    @Test public void zoneHours() {
+        Zone z = new Zone();
+        z.label = "Noche"; z.terms = "ESCAZU"; z.appliesTo = Zone.DROPOFF;
+        z.startHour = 20; z.endHour = 5;
         assertTrue(z.activeAt(23));
         assertTrue(z.activeAt(3));
         assertFalse(z.activeAt(12));
-
-        Offer o = OfferParser.parse(Samples.escazu());
         Profile p = en(Profile.defaults(Profile.ELECTRIC));
-        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.singletonList(z), 22).risk);
-        assertEquals(Evaluation.RISK_NONE, Evaluation.of(o, p, Collections.singletonList(z), 12).risk);
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(sample(), p, Collections.singletonList(z), 22).risk);
+        assertEquals(Evaluation.RISK_NONE, Evaluation.of(sample(), p, Collections.singletonList(z), 12).risk);
     }
 
     @Test public void newRiderFlag() {
-        Offer o = OfferParser.parse(Samples.escazu());
+        Offer o = sample();
         o.riderTrips = 2;
         Evaluation e = Evaluation.of(o, en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
         assertEquals(Evaluation.RISK_CAUTION, e.risk);
     }
 
     @Test public void cashIsHardRed() {
-        java.util.List<String> lines = new java.util.ArrayList<>(Samples.escazu());
+        List<String> lines = new ArrayList<>(Samples.escazu());
         lines.add(5, "Efectivo");
         Offer o = OfferParser.parse(lines);
         assertTrue(o.cash);
@@ -89,41 +121,61 @@ public class LogicTest {
         assertEquals(Evaluation.RISK_DANGER, e.risk);
         assertTrue(e.riskLines.get(0).contains("CASH"));
         p.avoidCash = false;
-        assertEquals(Evaluation.GOOD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
-        assertFalse(OfferParser.parse(Samples.escazu()).cash);
+        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).isGoodOrBetter());
+        assertFalse(sample().cash);
     }
 
-    @Test public void homeAreaAndHeadingHome() {
-        Offer o = OfferParser.parse(Samples.escazu());
+    @Test public void dailyGoalTurnsOnHeadingHome() {
         Profile p = en(Profile.defaults(Profile.ELECTRIC));
         p.homeTerms = "SANTA ANA";
-        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).notes.contains("🏠 Ends outside your home area"));
-        assertEquals(Evaluation.GOOD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
-        p.headingHomeAfter = 21;
-        assertEquals(Evaluation.BAD, Evaluation.of(o, p, Collections.emptyList(), 22).verdict);
-        assertEquals(Evaluation.BAD, Evaluation.of(o, p, Collections.emptyList(), 2).verdict);
+        Evaluation before = Evaluation.of(noBoost(), p, Collections.emptyList(), 12, false);
+        assertEquals(Evaluation.GOOD, before.verdict);
+        Evaluation after = Evaluation.of(noBoost(), p, Collections.emptyList(), 12, true);
+        assertTrue(after.headingHome);
+        assertEquals(Evaluation.MARGINAL, after.verdict);           // takes you away from home
         p.homeTerms = "Escazú, Santa Ana";
-        assertEquals(Evaluation.GOOD, Evaluation.of(o, p, Collections.emptyList(), 22).verdict);
+        assertEquals(Evaluation.GOOD, Evaluation.of(noBoost(), p, Collections.emptyList(), 12, true).verdict);
+    }
+
+    @Test public void homeDistanceNote() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        Evaluation e = Evaluation.of(noBoost(), p, Collections.emptyList(), 12, true);
+        e.setHomeDelta(4.6);
+        assertEquals("5 km closer to home", e.sideNote());
+        e.setHomeDelta(-3.2);
+        assertEquals("3 km further from home", e.sideNote());
+        assertEquals(Evaluation.MARGINAL, e.verdict);
     }
 
     @Test public void distanceLimits() {
-        Offer o = OfferParser.parse(Samples.escazu());
         Profile p = en(Profile.defaults(Profile.ELECTRIC));
         p.maxPickupKm = 3;
-        assertEquals(Evaluation.BAD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
+        assertEquals(Evaluation.BAD, Evaluation.of(noBoost(), p, Collections.emptyList(), 12).verdict);
         p.maxPickupKm = 4;
-        assertEquals(Evaluation.GOOD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
+        assertEquals(Evaluation.GOOD, Evaluation.of(noBoost(), p, Collections.emptyList(), 12).verdict);
     }
 
     @Test public void voiceIsSilentByDefault() {
-        Offer o = OfferParser.parse(Samples.escazu());
         Profile p = en(Profile.defaults(Profile.ELECTRIC));
-        Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 12);
+        Evaluation e = Evaluation.of(noBoost(), p, Collections.emptyList(), 12);
         assertNull(e.spoken(p.voiceMode));
-        assertNull(e.spoken(Profile.VOICE_WARNINGS));      // nothing wrong -> no sound
-        assertEquals("Good, 5600 per hour", e.spoken(Profile.VOICE_ALL));
+        assertNull(e.spoken(Profile.VOICE_WARNINGS));
+        assertEquals("You keep 1670, Good", e.spoken(Profile.VOICE_ALL));
+        Offer o = noBoost();
         o.cash = true;
         assertEquals("Cash trip, avoid", Evaluation.of(o, p, Collections.emptyList(), 12).spoken(Profile.VOICE_WARNINGS));
+    }
+
+    @Test public void spanishIsDefaultAndPortugueseWorks() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Evaluation es = Evaluation.of(noBoost(), p, Collections.emptyList(), 12);
+        assertTrue(es.headline().startsWith("BUENO"));
+        assertEquals("recogida lejos", es.sideNote());
+        p.lang = I18n.PT;
+        assertTrue(Evaluation.of(sample(), p, Collections.emptyList(), 12).headline().startsWith("EXCELENTE"));
+        Offer o = noBoost();
+        o.cash = true;
+        assertEquals("💵 DINHEIRO — EVITAR", Evaluation.of(o, p, Collections.emptyList(), 12).riskLines.get(0));
     }
 
     @Test public void moneyFormats() {

@@ -7,30 +7,42 @@ import java.util.Locale;
 
 /** Result of judging one offer: money verdict + risk flags, in the driver's language. Pure Java. */
 public class Evaluation {
-    public static final String GOOD = "GOOD", MARGINAL = "MARGINAL", BAD = "BAD";
+    public static final String EXCELLENT = "EXCELLENT", GOOD = "GOOD", MARGINAL = "MARGINAL", BAD = "BAD";
     public static final String RISK_NONE = "NONE", RISK_CAUTION = "CAUTION", RISK_DANGER = "DANGER";
 
     public Offer offer;
     public String lang = I18n.ES;
+    public double target = 5000;
     public double energyCost, maintCost, fixedCost, feeCost, totalCost;
     public double net, netPerHour, netPerKm, pickupShare;
     public String verdict = BAD;
     public String risk = RISK_NONE;
+    public boolean headingHome;
+    /** Km closer to home (+) or further (−) after this trip; null = unknown. Filled in later by geocoding. */
+    public Double homeDeltaKm;
     public final List<String> riskLines = new ArrayList<>();
     public final List<String> notes = new ArrayList<>();
     /** Short phrases for the optional voice warnings. */
     public final List<String> warnings = new ArrayList<>();
+    /** The single most useful note for the compact card. */
+    public String keyNote = "";
 
     private String t(String key, Object... args) { return I18n.t(lang, key, args); }
 
     public static Evaluation of(Offer o, Profile p, List<Zone> zones) {
-        return of(o, p, zones, Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
+        return of(o, p, zones, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), false);
     }
 
     public static Evaluation of(Offer o, Profile p, List<Zone> zones, int hour) {
+        return of(o, p, zones, hour, false);
+    }
+
+    /** @param goalReached today's earnings goal is met: heading-home mode switches on by itself. */
+    public static Evaluation of(Offer o, Profile p, List<Zone> zones, int hour, boolean goalReached) {
         Evaluation e = new Evaluation();
         e.offer = o;
         e.lang = p.lang;
+        e.target = p.targetPerHour;
         double hours = o.totalMin / 60.0;
         e.energyCost = o.totalKm * p.energyCostPerKm();
         e.maintCost = o.totalKm * p.maintPerKm;
@@ -45,11 +57,12 @@ public class Evaluation {
         if (e.netPerHour >= p.targetPerHour) e.verdict = GOOD;
         else if (e.netPerHour >= p.targetPerHour * p.marginalFraction) e.verdict = MARGINAL;
         else e.verdict = BAD;
+        if (e.netPerHour >= p.targetPerHour * p.excellentFactor || (GOOD.equals(e.verdict) && o.boost > 0))
+            e.verdict = EXCELLENT;
 
-        if (e.pickupShare >= 0.5 && o.pickupKm >= 2)
-            e.notes.add(e.t("pickup_share", Math.round(e.pickupShare * 100)));
-        if (o.boost > 0) e.notes.add(e.t("boost", Text.crc(o.boost)));
-        if (!GOOD.equals(e.verdict)) {
+        if (o.boost > 0) e.note(e.t("boost_short", Text.crc(o.boost)));
+        if (e.pickupShare >= 0.5 && o.pickupKm >= 2) e.note(e.t("pickup_far"));
+        if (!e.isGoodOrBetter()) {
             double needed = p.targetPerHour * hours + e.totalCost;
             e.notes.add(e.t("needs", Text.crc(needed), Text.crc(p.targetPerHour)));
         }
@@ -57,23 +70,22 @@ public class Evaluation {
         // Personal distance limits
         if (p.maxPickupKm > 0 && o.pickupKm > p.maxPickupKm) {
             e.verdict = BAD;
-            e.notes.add(e.t("pickup_limit", fmt1(o.pickupKm), fmt1(p.maxPickupKm)));
+            e.note(e.t("pickup_limit", fmt1(o.pickupKm), fmt1(p.maxPickupKm)));
         }
         if (p.maxTripKm > 0 && o.tripKm > p.maxTripKm) {
             e.verdict = BAD;
-            e.notes.add(e.t("trip_limit", fmt1(o.tripKm), fmt1(p.maxTripKm)));
+            e.note(e.t("trip_limit", fmt1(o.tripKm), fmt1(p.maxTripKm)));
         }
 
-        // Home area / heading home
+        // Heading home: manual switch, automatic hour, or daily goal reached
+        e.headingHome = p.headingHomeAt(hour) || goalReached;
         if (p.homeTerms != null && !p.homeTerms.trim().isEmpty() && !o.dropoffLoc.isEmpty()) {
-            Zone home = new Zone();
-            home.terms = p.homeTerms;
-            boolean inHome = home.matches(o.dropoffLoc);
-            if (p.headingHomeAt(hour)) {
-                if (inHome) e.notes.add(e.t("home_in_heading"));
+            boolean inHome = Zone.matchesAny(p.homeTerms, o.dropoffLoc);
+            if (e.headingHome) {
+                if (inHome) e.note(e.t("home_in_heading"));
                 else {
-                    e.verdict = BAD;
-                    e.notes.add(e.t("home_out_heading"));
+                    if (e.isGoodOrBetter()) e.verdict = MARGINAL;
+                    e.note(e.t("home_out_heading"));
                     e.warnings.add(e.t("v_out_home"));
                 }
             } else if (!inHome) {
@@ -81,7 +93,11 @@ public class Evaluation {
             }
         }
 
-        // Risk: zones on either end
+        // Uber's own alert zones (most precise signal)
+        if (o.uberAlertPickup) e.uberAlert(e.t("side_pickup"));
+        if (o.uberAlertDropoff) e.uberAlert(e.t("side_dropoff"));
+
+        // The driver's own zones
         if (zones != null) {
             for (Zone z : zones) {
                 if (!z.activeAt(hour)) continue;
@@ -89,7 +105,7 @@ public class Evaluation {
                 if (z.appliesTo(Zone.DROPOFF) && z.matches(o.dropoffLoc)) e.addZone(z, e.t("side_dropoff"));
             }
         }
-        // Risk: rider signals
+        // Rider signals
         boolean fewTrips = o.riderTrips >= 0 && o.riderTrips < p.minRiderTrips;
         if (fewTrips) {
             e.riskLines.add(o.riderTrips == 0 ? e.t("new_rider") : e.t("few_trips", o.riderTrips));
@@ -110,21 +126,26 @@ public class Evaluation {
             e.risk = RISK_DANGER;
             e.verdict = BAD;
         } else if (o.cash) {
-            e.notes.add(e.t("cash_note"));
+            e.note(e.t("cash_note"));
         }
+        // Danger never shows the rainbow
+        if (RISK_DANGER.equals(e.risk) && EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
         return e;
     }
 
+    private void note(String n) {
+        notes.add(n);
+        keyNote = n; // the latest, most specific note wins the compact card's one line
+    }
+
+    public boolean isGoodOrBetter() { return GOOD.equals(verdict) || EXCELLENT.equals(verdict); }
+
     private static String fmt1(double v) { return String.format(Locale.US, "%.1f", v); }
 
-    /** What to say out loud, or null to stay silent. Silent by default (voice OFF). */
-    public String spoken(int voiceMode) {
-        if (voiceMode == Profile.VOICE_OFF) return null;
-        String warn = String.join(". ", warnings);
-        if (voiceMode == Profile.VOICE_WARNINGS) return warn.isEmpty() ? null : warn;
-        String word = t(GOOD.equals(verdict) ? "v_good" : MARGINAL.equals(verdict) ? "v_marginal" : "v_bad");
-        String money = t("v_money", word, Math.round(netPerHour / 100.0) * 100);
-        return warn.isEmpty() ? money : warn + ". " + money;
+    private void uberAlert(String side) {
+        riskLines.add(0, t("uber_alert", side));
+        warnings.add(0, t("v_uber_alert"));
+        risk = RISK_DANGER;
     }
 
     private void addZone(Zone z, String side) {
@@ -137,20 +158,62 @@ public class Evaluation {
         else if (!RISK_DANGER.equals(risk)) risk = RISK_CAUTION;
     }
 
-    public String verdictWord() {
-        return t(GOOD.equals(verdict) ? "good" : MARGINAL.equals(verdict) ? "marginal" : "bad");
+    /** Called once the home distance is known (geocoding runs in the background). */
+    public void setHomeDelta(double km) {
+        homeDeltaKm = km;
+        if (headingHome && km < -0.5 && isGoodOrBetter()) verdict = MARGINAL;
     }
 
-    public String icon() {
-        return GOOD.equals(verdict) ? "✅" : MARGINAL.equals(verdict) ? "⚠️" : "❌";
+    /** Fill of the goal bar: the goal mark sits at 50%, a full bar is 2× the goal. */
+    public double barFraction() {
+        return Math.max(0.03, Math.min(1.0, netPerHour / (2 * Math.max(1, target))));
+    }
+
+    /** Right-hand second line on the compact card. */
+    public String sideNote() {
+        if (homeDeltaKm != null && headingHome) {
+            long k = Math.round(Math.abs(homeDeltaKm));
+            if (homeDeltaKm >= 0.5) return t("home_closer", k);
+            if (homeDeltaKm <= -0.5) return t("home_further", k);
+        }
+        return keyNote;
+    }
+
+    public String riderLine() {
+        Offer o = offer;
+        if (o.riderTrips == 0) return t("rider_new");
+        StringBuilder sb = new StringBuilder();
+        if (o.rating > 0) sb.append(String.format(Locale.US, "%.2f", o.rating).replace('.', I18n.EN.equals(lang) ? '.' : ','));
+        if (o.riderTrips > 0) sb.append(sb.length() > 0 ? " · " : "").append(String.format(Locale.GERMANY, "%,d", o.riderTrips)).append(' ').append(t("trips"));
+        if (o.verified) sb.append(" · ✓ ").append(t("verified"));
+        return sb.toString();
+    }
+
+    /** What to say out loud, or null to stay silent. Silent by default (voice OFF). */
+    public String spoken(int voiceMode) {
+        if (voiceMode == Profile.VOICE_OFF) return null;
+        String warn = String.join(". ", warnings);
+        if (voiceMode == Profile.VOICE_WARNINGS) return warn.isEmpty() ? null : warn;
+        String money = t("v_keep", Math.round(net / 10.0) * 10) + ", " + verdictWordSpoken();
+        return warn.isEmpty() ? money : warn + ". " + money;
+    }
+
+    private String verdictWordSpoken() {
+        return t(EXCELLENT.equals(verdict) ? "v_excellent" : GOOD.equals(verdict) ? "v_good"
+                : MARGINAL.equals(verdict) ? "v_marginal" : "v_bad");
+    }
+
+    public String verdictWord() {
+        return t(EXCELLENT.equals(verdict) ? "excellent" : GOOD.equals(verdict) ? "good"
+                : MARGINAL.equals(verdict) ? "marginal" : "bad");
     }
 
     public String headline() {
-        return icon() + " " + verdictWord() + "  " + Text.crc(netPerHour) + "/h";
+        return verdictWord() + " · " + t("you_keep", Text.crc(net));
     }
 
     public String detail() {
-        return t("detail", Text.crc(net), Text.crc(netPerKm), Text.crc(totalCost));
+        return t("per_hour_line", Text.crc(netPerHour), Text.crc(target));
     }
 
     /** Multi-line plain text summary (used by the test button). */
@@ -163,8 +226,7 @@ public class Evaluation {
         sb.append('\n').append(t("fare")).append(' ').append(Text.crc(o.fare)).append(" · ").append(o.totalMin).append(" min · ").append(Text.km(o.totalKm));
         sb.append('\n').append(t("pickup")).append(' ').append(o.pickupMin).append(" min / ").append(Text.km(o.pickupKm)).append(" — ").append(o.pickupLoc);
         sb.append('\n').append(t("trip")).append(' ').append(o.tripMin).append(" min / ").append(Text.km(o.tripKm)).append(" — ").append(o.dropoffLoc);
-        if (o.rating > 0) sb.append('\n').append(t("rider")).append(String.format(Locale.US, " %.2f★ (%d ", o.rating, o.riderTrips))
-                .append(t("trips")).append(')').append(o.verified ? " · " + t("verified") : "");
+        sb.append('\n').append(t("rider")).append(": ").append(riderLine());
         return sb.toString();
     }
 }

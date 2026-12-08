@@ -19,6 +19,12 @@ public class Profile {
     public double feePercent;      // extra commission to subtract, if the card shows gross fare
     /** Net earnings per hour considered "good". 5000 CRC ≈ US$10/h (US minimum-wage benchmark). */
     public double targetPerHour = 5000;
+    /** Net per hour at or above target × this = "excellent" (rainbow card). */
+    public double excellentFactor = 1.5;
+    /** Daily earnings goal; when reached, heading-home mode switches on by itself. */
+    public double dailyGoal = 30000;
+    /** Saves how Uber builds each offer card, to tune detection. Off by default. */
+    public boolean learningMode = false;
     /** Below target but at least this fraction of it = "marginal". */
     public double marginalFraction = 0.8;
     public int minRiderTrips = 10;
