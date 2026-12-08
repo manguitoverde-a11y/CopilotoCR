@@ -102,6 +102,22 @@ public class LogicTest {
         assertFalse(OfferParser.consistent(c));
     }
 
+    @Test public void fareLeadingOneReadAsLetter() {
+        // Real OCR 08/12 10:32: "1.768,54 CRC" came back as "L768,54 CRC" and "7.9 km" as "79 km"
+        Offer o = OfferParser.parse(Arrays.asList("AVENIDA", "2 UberX", "Exclusiva", "X", "L768,54 CRC", "19 min 79 km",
+                "* 4,94 (1448)", "+250,00 CRC incluido", "A4 min (1.3 km) de distancia", "Av. 35, PAVAS - SAN JOSE",
+                "Viaje: 15 min (6.6 km)", "MULTIPLAZA ESCAZU -SAN RAFAEL - ESCAZU", "1", "Aceptar"));
+        assertNotNull(o);
+        assertEquals(1768.54, o.fare, 0.001);
+        assertEquals(250, o.boost, 0.001);
+        assertTrue(OfferParser.consistent(o));
+        assertEquals(7.9, o.totalKm, 0.001);
+        // Same card with the "1" simply missing: too cheap for 6.6 km, so it is not trusted
+        Offer lost = OfferParser.parse(Arrays.asList("UberX", "768,54 CRC", "19 min • 7.9 km",
+                "A 4 min (1.3 km) de distancia", "Av. 35, PAVAS - SAN JOSE", "Viaje: 15 min (6.6 km)", "ESCAZU"));
+        assertFalse(OfferParser.consistent(lost));
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }

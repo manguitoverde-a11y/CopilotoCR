@@ -74,8 +74,10 @@ public final class OfferParser {
                 m.appendReplacement(sb, Matcher.quoteReplacement("(" + num + " " + m.group(2) + ")"));
             }
             m.appendTail(sb);
-            // "A4 min" → "A 4 min"
-            out.add(sb.toString().replaceAll("^A(\\d)", "A $1"));
+            String fixed = sb.toString().replaceAll("^A(\\d)", "A $1"); // "A4 min" → "A 4 min"
+            // A fare's leading "1." read as a letter: "L768,54 CRC" / "l.768,54 CRC" → "1.768,54 CRC"
+            fixed = fixed.replaceAll("^[LlI|!]\\.?(\\d{3}[.,]\\d{2}\\s*CRC)", "1.$1");
+            out.add(fixed);
         }
         return out;
     }
@@ -219,6 +221,8 @@ public final class OfferParser {
             else return false;
         }
         if (o.pickupMin > 0 && o.tripMin > 0 && Math.abs(o.pickupMin + o.tripMin - o.totalMin) > 2) return false;
+        // Uber pays well over ₡140 per km of the trip itself (₡260–400 seen): a lower fare lost a digit
+        if (o.tripKm > 0 && o.fare < 140 * o.tripKm) return false;
         // A trip can't average much over 100 km/h in the city: catches a total that lost its decimal point
         return o.totalKm <= Math.max(3, o.totalMin * 1.8);
     }

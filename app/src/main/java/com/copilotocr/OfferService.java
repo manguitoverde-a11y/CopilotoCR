@@ -374,7 +374,8 @@ public class OfferService extends AccessibilityService {
                         for (Item it : items) texts.add(it.text);
                         Offer offer = OfferParser.parse(texts);
                         String joined = String.join(" ", texts);
-                        boolean offerLike = joined.contains("CRC") || joined.contains("distancia") || joined.contains("Viaje");
+                        // Map bubbles ("+250 CRC") are not an offer: needs the card's own words
+                        boolean offerLike = joined.contains("distancia") || joined.contains("Viaje:") || joined.matches("(?s).*\\d\\s*min\\s*[•·].*km.*");
                         if (offerLike) store.setDiag("raw", stamp() + "\n" + String.join("\n", texts));
                         lastOcrLooksLikeOffer = offer == null && offerLike;
                         if (lastOcrLooksLikeOffer && store.profile().learningMode) {
