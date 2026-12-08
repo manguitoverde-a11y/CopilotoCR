@@ -25,6 +25,8 @@ public class Profile {
     public double dailyGoal = 30000;
     /** Saves how Uber builds each offer card, to tune detection. Off by default. */
     public boolean learningMode = false;
+    /** Small bubble at the screen edge while Uber is open, showing Copiloto is reading. On by default. */
+    public boolean showBubble = true;
     /** Below target but at least this fraction of it = "marginal". */
     public double marginalFraction = 0.8;
     public int minRiderTrips = 10;

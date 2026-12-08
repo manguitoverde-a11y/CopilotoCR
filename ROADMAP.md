@@ -10,6 +10,10 @@
 - Learning mode: saves how Uber builds each card, exportable, to tune alert detection
 - Precise zones: exact neighbourhood/district/canton, canton-anchored; quick add from recent offers
 - Spanish (default), English, Portuguese; voice off by default (warnings-only / every offer)
+- Don't guess: pickup + trip must add up to Uber's total (km and min); lost decimal points repaired, otherwise re-read
+- Card docks just above Uber's offer card (falls back to the top); reader masks its own views
+- Status bubble at the screen edge while Uber is open (green reading / grey offline / amber can't read), switchable
+- Diagnóstico shows the last raw text that looked like an offer
 - Stay on: battery exemption, autostart shortcuts, ADB self-repair + 15-min watchdog
 
 ## To do
@@ -23,4 +27,4 @@
 - Obtainium updates (no browser, fewer Play Protect prompts).
 - Weekly report: best hours, best areas, totals.
 - Charging/fuel log to replace estimated costs with real ones.
-- Adjustable card position/size.
+- Adjustable card size.

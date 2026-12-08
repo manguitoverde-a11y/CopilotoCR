@@ -83,6 +83,25 @@ public class LogicTest {
         assertEquals("Calle 3 La Guápil, SAN FELIPE - ALAJUELITA", b.pickupLoc);
     }
 
+    @Test public void numbersMustAddUp() {
+        // "(l6 km)" was really 1.6 km: 4.5 total − 2.9 trip proves the lost decimal point
+        Offer a = OfferParser.parse(Arrays.asList("2 UberX Exclusiva", "1.152,64 CRC", "15 min • 4.5 km",
+                "A4 min (l6 km) de distancia", "C. Alexander Humboldt, PAVAS - SAN JOSE", "Viaje: 11 min (2.9 km)", "URUCA- SAN JOSE"));
+        assertTrue(OfferParser.consistent(a));
+        assertEquals(1.6, a.pickupKm, 0.001);
+        // Real cards from the log and the samples all add up
+        for (Offer o : new Offer[]{OfferParser.parse(Samples.escazu()), OfferParser.parse(Samples.alajuela()),
+                OfferParser.parse(Samples.alajuelaSplit())}) assertTrue(OfferParser.consistent(o));
+        // Minutes that don't add up: don't guess, read again
+        Offer b = OfferParser.parse(Arrays.asList("UberX", "2.396,84 CRC", "33 min • 11.1 km",
+                "A 42 min (4.2 km) de distancia", "SAN FELIPE - ALAJUELITA", "Viaje: 21 min (6.9 km)", "HOSPITAL - SAN JOSE"));
+        assertFalse(OfferParser.consistent(b));
+        // km that can't be repaired
+        Offer c = OfferParser.parse(Arrays.asList("UberX", "2.396,84 CRC", "33 min • 11.1 km",
+                "A 12 min (8.2 km) de distancia", "SAN FELIPE - ALAJUELITA", "Viaje: 21 min (6.9 km)", "HOSPITAL - SAN JOSE"));
+        assertFalse(OfferParser.consistent(c));
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }

@@ -87,7 +87,9 @@ public class OfferService extends AccessibilityService {
         @Override public void run() {
             try {
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-                if ((pm == null || pm.isInteractive()) && !uberOffline && uberOnScreen()) requestOcr(SystemClock.uptimeMillis());
+                boolean onUber = (pm == null || pm.isInteractive()) && uberOnScreen();
+                updateBubble(onUber);
+                if (onUber && !uberOffline) requestOcr(SystemClock.uptimeMillis());
             } catch (Throwable ignored) {}
             handler.postDelayed(this, 1500);
         }
@@ -205,9 +207,15 @@ public class OfferService extends AccessibilityService {
     }
 
     /** Common path once an offer was read, from the screen's text nodes or from OCR. */
-    private void onOffer(Offer offer, List<Item> items, String source) {
+    private boolean onOffer(Offer offer, List<Item> items, String source) {
+        if (!OfferParser.consistent(offer)) {
+            // Numbers don't add up: show nothing and read again rather than guess
+            store.setDiag("offer", stamp() + " · lectura dudosa, releyendo · " + source);
+            if (store.profile().learningMode) store.appendLearning("INCONSISTENT via " + source + "\n" + dump(items, offer));
+            return false;
+        }
         handler.removeCallbacks(hideRunnable);
-        if (offer.signature().equals(lastSignature) && card != null) return;
+        if (offer.signature().equals(lastSignature) && card != null) return true;
         lastSignature = offer.signature();
         store.setDiag("offer", stamp() + " · " + Text.crc(offer.fare) + " · " + offer.totalMin + " min · " + source);
 
@@ -215,6 +223,7 @@ public class OfferService extends AccessibilityService {
         boolean goal = store.goalReachedToday(profile);
         Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal);
         current = e;
+        anchorTop = uberCardTop(items, offer);
         show(e);
         speak(e.spoken(profile.voiceMode), profile.lang);
         try { currentRowId = store.log(e); } catch (Exception ex) { currentRowId = -1; }
@@ -222,6 +231,30 @@ public class OfferService extends AccessibilityService {
         if (profile.learningMode) store.appendLearning("OFFER via " + source + "\n" + dump(items, offer));
         if (!"ocr".equals(source)) checkAlertColour(items, offer, profile, goal);
         if (e.headingHome) computeHomeDelta(e, profile);
+        return true;
+    }
+
+    /** Where Uber's offer card starts on screen (top of its product/fare line), or -1 if unknown. */
+    private int anchorTop = -1;
+
+    private static int uberCardTop(List<Item> items, Offer o) {
+        int fareTop = -1;
+        for (Item it : items) {
+            if (it.bounds.isEmpty() || it.text.startsWith(OfferParser.ICON)) continue;
+            String t = it.text;
+            if ((t.contains("CRC") || t.contains("₡")) && !t.startsWith("+") && Math.abs(Text.money(t) - o.fare) < 1) {
+                fareTop = it.bounds.top;
+                break;
+            }
+        }
+        if (fareTop < 0) return -1;
+        int top = fareTop;
+        // The product name ("UberX") sits just above the fare, at the top of Uber's card
+        for (Item it : items) {
+            if (it.bounds.isEmpty() || o.product.isEmpty() || !it.text.equals(o.product)) continue;
+            if (it.bounds.top < fareTop && fareTop - it.bounds.top < 260) top = Math.min(top, it.bounds.top);
+        }
+        return top;
     }
 
     // ---------------- OCR fallback (screenshot + on-device text recognition) ----------------
@@ -240,7 +273,7 @@ public class OfferService extends AccessibilityService {
                     Bitmap bmp = null;
                     try {
                         Bitmap hw = Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
-                        if (hw != null) bmp = hw.copy(Bitmap.Config.ARGB_8888, false);
+                        if (hw != null) bmp = hw.copy(Bitmap.Config.ARGB_8888, true);
                     } catch (Exception ignored) {
                     } finally {
                         hb.close();
@@ -251,6 +284,7 @@ public class OfferService extends AccessibilityService {
 
                 @Override public void onFailure(int errorCode) {
                     ocrBusy = false;
+                    lastReadTroubleAt = SystemClock.uptimeMillis();
                     store.setDiag("ocr", stamp() + " screenshot error " + errorCode);
                 }
             });
@@ -282,7 +316,21 @@ public class OfferService extends AccessibilityService {
         return n;
     }
 
+    /** Paints over Copiloto's own card, pill and bubble so the reader never reads its own text. */
+    private void maskOwnViews(Bitmap b) {
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Paint black = new android.graphics.Paint();
+        black.setColor(Color.BLACK);
+        int[] loc = new int[2];
+        for (View v : new View[]{card, pill, bubble}) {
+            if (v == null || !v.isAttachedToWindow() || v.getWidth() == 0) continue;
+            v.getLocationOnScreen(loc);
+            c.drawRect(loc[0] - 4, loc[1] - 4, loc[0] + v.getWidth() + 4, loc[1] + v.getHeight() + 4, black);
+        }
+    }
+
     private void runOcr(Bitmap full) {
+        try { maskOwnViews(full); } catch (Throwable ignored) {}
         // Skip the expensive text recognition when the lower screen looks the same as last time
         int topFp = Math.round(full.getHeight() * 0.38f);
         int[] fp = fingerprint(full, topFp);
@@ -297,7 +345,7 @@ public class OfferService extends AccessibilityService {
             return;
         }
         skipped = 0;
-        // Only the lower part of the screen: Uber's offer card. Our own card sits at the top and is skipped.
+        // Only the lower part of the screen: Uber's offer card (our own views are masked above).
         int top = Math.round(full.getHeight() * 0.38f);
         final Bitmap crop = Bitmap.createBitmap(full, 0, top, full.getWidth(), full.getHeight() - top);
         final int offsetY = top;
@@ -323,11 +371,14 @@ public class OfferService extends AccessibilityService {
                         for (Item it : items) texts.add(it.text);
                         Offer offer = OfferParser.parse(texts);
                         String joined = String.join(" ", texts);
-                        lastOcrLooksLikeOffer = offer == null && (joined.contains("CRC") || joined.contains("distancia") || joined.contains("Viaje"));
+                        boolean offerLike = joined.contains("CRC") || joined.contains("distancia") || joined.contains("Viaje");
+                        if (offerLike) store.setDiag("raw", stamp() + "\n" + String.join("\n", texts));
+                        lastOcrLooksLikeOffer = offer == null && offerLike;
                         if (lastOcrLooksLikeOffer && store.profile().learningMode) {
                             store.appendLearning("OCR NOT READ " + stamp() + "\n" + String.join("\n", texts));
                         }
                         store.setDiag("ocr", stamp() + " · " + items.size() + " lines · " + (offer == null ? "no offer" : "offer"));
+                        lastReadTroubleAt = 0;
                         if (offer != null) {
                             lastOcrOfferAt = SystemClock.uptimeMillis();
                             // Uber's alert zones: brown address check on the same screenshot
@@ -335,7 +386,7 @@ public class OfferService extends AccessibilityService {
                                 if (it.text.equals(offer.pickupLoc) && brownish(full, it.bounds)) offer.uberAlertPickup = true;
                                 if (it.text.equals(offer.dropoffLoc) && brownish(full, it.bounds)) offer.uberAlertDropoff = true;
                             }
-                            onOffer(offer, items, "ocr");
+                            if (!onOffer(offer, items, "ocr")) lastOcrLooksLikeOffer = true; // read again next beat
                         } else if (card != null && SystemClock.uptimeMillis() - lastOcrOfferAt > 2500) {
                             handler.removeCallbacks(hideRunnable);
                             handler.postDelayed(hideRunnable, 600);
@@ -350,6 +401,7 @@ public class OfferService extends AccessibilityService {
                 })
                 .addOnFailureListener(err -> {
                     ocrBusy = false;
+                    lastReadTroubleAt = SystemClock.uptimeMillis();
                     store.setDiag("ocr", stamp() + " failed " + err);
                 });
     }
@@ -666,7 +718,63 @@ public class OfferService extends AccessibilityService {
             ((GradientDrawable) inner.getBackground()).setStroke(dp(2), AMBER);
         }
         card = root;
-        try { wm.addView(card, overlayParams()); } catch (Exception ex) { card = null; }
+        WindowManager.LayoutParams lp = overlayParams();
+        int docked = dockedY(root);
+        if (docked >= 0) lp.y = docked;
+        try { wm.addView(card, lp); } catch (Exception ex) { card = null; }
+        updateBubble(bubble != null);
+    }
+
+    /** Sits the card just above Uber's own offer card, so the eyes stay in one place. -1 = keep at the top. */
+    private int dockedY(View v) {
+        if (anchorTop <= 0) return -1;
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        v.measure(View.MeasureSpec.makeMeasureSpec(Math.round(screenW * 0.94f), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int y = anchorTop - v.getMeasuredHeight() - dp(28); // Uber's card has its own padding above the name
+        return y < dp(36) ? -1 : y;
+    }
+
+    // ---------------- status bubble: shows Copiloto is reading while Uber is open ----------------
+    private View bubble;
+    private ImageView bubbleIcon;
+    private int bubbleColor;
+    private long lastReadTroubleAt;
+
+    private void updateBubble(boolean uberVisible) {
+        if (wm == null) return;
+        boolean want = uberVisible && card == null && store.profile().showBubble;
+        if (!want) {
+            if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
+            return;
+        }
+        boolean trouble = lastReadTroubleAt > 0 && SystemClock.uptimeMillis() - lastReadTroubleAt < 10000;
+        int color = uberOffline ? SUB : trouble ? AMBER : MINT;
+        if (bubble != null) {
+            if (color != bubbleColor) {
+                bubbleColor = color;
+                bubbleIcon.setColorFilter(color);
+                ((GradientDrawable) bubble.getBackground()).setStroke(dp(1.5f), (color & 0x00FFFFFF) | 0x99000000);
+            }
+            return;
+        }
+        FrameLayout box = new FrameLayout(this);
+        GradientDrawable g = shape(GLASS, 17);
+        g.setStroke(dp(1.5f), (color & 0x00FFFFFF) | 0x99000000);
+        box.setBackground(g);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(R.drawable.ic_shield);
+        iv.setColorFilter(color);
+        box.addView(iv, new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+        box.setAlpha(0.9f);
+        WindowManager.LayoutParams lp = overlayParams();
+        lp.width = dp(34);
+        lp.height = dp(34);
+        lp.horizontalMargin = 0;
+        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.x = dp(6);
+        lp.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.24f);
+        try { wm.addView(box, lp); bubble = box; bubbleIcon = iv; bubbleColor = color; } catch (Exception ignored) {}
     }
 
     /** Progress bar: the white mark is the hourly goal (at 50%); a full bar is twice the goal. */
@@ -791,6 +899,8 @@ public class OfferService extends AccessibilityService {
         removeCard();
         lastSignature = "";
         current = null;
+        anchorTop = -1;
+        try { updateBubble(uberOnScreen()); } catch (Throwable ignored) {}
     }
 
     @Override public void onInterrupt() { hide(); }
@@ -799,6 +909,7 @@ public class OfferService extends AccessibilityService {
         handler.removeCallbacks(ocrTick);
         hide();
         hidePill.run();
+        if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }
         if (tts != null) tts.shutdown();
         if (recognizer != null) recognizer.close();
         super.onDestroy();

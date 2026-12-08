@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
     private void exportLog() {
         String body = "Copiloto CR v" + versionName() + "\n"
                 + "connected: " + store.diag("connected") + "\nseen: " + store.diag("seen")
-                + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nerror: " + store.diag("error")
+                + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nraw: " + store.diag("raw") + "\nerror: " + store.diag("error")
                 + "\n\n" + store.learningLog();
         String name = "copiloto-log-" + new SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()) + ".txt";
         try {
@@ -674,7 +674,8 @@ public class MainActivity extends Activity {
         dc.setPadding(0, dp(28), 0, 0);
         LinearLayout dg = card(content, SURFACE, LINE);
         String[][] rows = {{"Lector conectado", store.diag("connected")}, {"Última lectura de Uber", store.diag("seen")},
-                {"Última oferta leída", store.diag("offer")}, {"Último error", store.diag("error")}};
+                {"Última oferta leída", store.diag("offer")}, {"Última lectura de pantalla", store.diag("ocr")},
+                {"Último texto que parecía oferta", store.diag("raw")}, {"Último error", store.diag("error")}};
         for (String[] r : rows) {
             text(dg, r[0], 12, SUB, REG).setPadding(0, dp(6), 0, 0);
             TextView v = text(dg, r[1].isEmpty() ? "—" : r[1], 13, TXT, Typeface.MONOSPACE);
@@ -842,6 +843,22 @@ public class MainActivity extends Activity {
         EditText maxPickup = unitRow(lim, t("max_pickup").split("\\(")[0].trim(), fmt(draft.maxPickupKm), "km", false);
         EditText maxTrip = unitRow(lim, t("max_trip").split("\\(")[0].trim(), fmt(draft.maxTripKm), "km", true);
         text(content, "0 = —", 12, SUB, REG).setPadding(dp(4), dp(8), 0, 0);
+
+        caps(content, t("display")).setPadding(0, dp(22), 0, 0);
+        LinearLayout disp = card(content, SURFACE, LINE);
+        disp.setPadding(dp(16), dp(4), dp(16), dp(4));
+        LinearLayout br = hrow(disp);
+        br.setPadding(0, dp(12), 0, dp(12));
+        iconBox(br, R.drawable.ic_shield, MINT, 0x1F2BD4A4, 40, 12);
+        LinearLayout bc = new LinearLayout(this);
+        bc.setOrientation(LinearLayout.VERTICAL);
+        bc.setPadding(dp(14), 0, dp(8), 0);
+        br.addView(bc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(bc, t("bubble"), 15, TXT, MED);
+        text(bc, t("bubble_hint"), 12, SUB, REG);
+        Switch bub = styledSwitch(draft.showBubble);
+        br.addView(bub);
+        bub.setOnCheckedChangeListener((b, checked) -> draft.showBubble = checked);
 
         caps(content, t("voice")).setPadding(0, dp(22), 0, 0);
         segmented(content, new String[]{t("voice_off"), t("voice_warn"), t("voice_all")},

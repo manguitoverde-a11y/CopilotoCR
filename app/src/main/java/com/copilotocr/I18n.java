@@ -186,6 +186,11 @@ public final class I18n {
         put("copy", "Copiar comando", "Copy command", "Copiar comando");
         put("copied", "Copiado", "Copied", "Copiado");
         put("ready", "Listo", "Done", "Pronto");
+        put("display", "Pantalla", "Screen", "Tela");
+        put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
+        put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",
+                "A small dot at the edge while Uber is open. Green: reading. Grey: Uber offline. Amber: can't read the screen.",
+                "Um ponto pequeno na borda enquanto a Uber está aberta. Verde: lendo. Cinza: Uber desconectada. Âmbar: não consegue ler a tela.");
         put("pill", "Copiloto activo", "Copiloto on", "Copiloto ativo");
 
 

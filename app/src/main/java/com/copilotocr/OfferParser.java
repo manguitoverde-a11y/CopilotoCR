@@ -200,4 +200,26 @@ public final class OfferParser {
         if (o.totalMin <= 0 || o.totalKm <= 0) return null;
         return o;
     }
+
+    private static boolean kmOk(double sum, double total) { return Math.abs(sum - total) <= 0.3 + 0.03 * total; }
+
+    private static double r1(double v) { return Math.round(v * 10) / 10.0; }
+
+    /**
+     * Don't guess: Uber's own numbers must add up (pickup + trip = total, in km and minutes) and the fare
+     * must be plausible. A lost decimal point ("16 km" read for "1.6 km") is repaired when the other two
+     * numbers prove it; anything else that doesn't add up is rejected so the screen is read again.
+     */
+    public static boolean consistent(Offer o) {
+        if (o.fare < 300 || o.fare > 300000) return false;
+        if (o.pickupKm > 0 && o.tripKm > 0 && !kmOk(o.pickupKm + o.tripKm, o.totalKm)) {
+            if (kmOk(o.pickupKm / 10 + o.tripKm, o.totalKm)) o.pickupKm = r1(o.pickupKm / 10);
+            else if (kmOk(o.pickupKm + o.tripKm / 10, o.totalKm)) o.tripKm = r1(o.tripKm / 10);
+            else if (kmOk(o.pickupKm + o.tripKm, o.totalKm / 10)) o.totalKm = r1(o.totalKm / 10);
+            else return false;
+        }
+        if (o.pickupMin > 0 && o.tripMin > 0 && Math.abs(o.pickupMin + o.tripMin - o.totalMin) > 2) return false;
+        // A trip can't average much over 100 km/h in the city: catches a total that lost its decimal point
+        return o.totalKm <= Math.max(3, o.totalMin * 1.8);
+    }
 }

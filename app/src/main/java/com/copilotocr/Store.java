@@ -59,6 +59,7 @@ public class Store extends SQLiteOpenHelper {
         p.lang = lang();
         p.dailyGoal = d("dailyGoal", p.dailyGoal);
         p.learningMode = prefs.getBoolean("learningMode", false);
+        p.showBubble = prefs.getBoolean("showBubble", true);
         return p;
     }
 
@@ -72,6 +73,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
                 .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode)
+                .putBoolean("showBubble", p.showBubble)
                 .putBoolean("configured", true).apply();
     }
 
