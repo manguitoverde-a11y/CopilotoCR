@@ -10,6 +10,8 @@ public class Profile {
     public static final String[] TYPES = {ELECTRIC, GASOLINE, DIESEL, HYBRID, MOTORCYCLE};
 
     public String type = GASOLINE;
+    /** App language: "es" (default), "en" or "pt". */
+    public String lang = I18n.ES;
     public double efficiency;      // km per kWh (electric) or km per liter (others)
     public double energyPrice;     // CRC per kWh or per liter
     public double maintPerKm;      // tires, oil, brakes, wear — CRC per km

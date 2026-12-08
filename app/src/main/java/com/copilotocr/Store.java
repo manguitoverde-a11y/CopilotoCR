@@ -52,6 +52,7 @@ public class Store extends SQLiteOpenHelper {
         p.headingHomeAfter = prefs.getInt("headingHomeAfter", -1);
         p.headingHomeNow = prefs.getBoolean("headingHomeNow", false);
         p.voiceMode = prefs.getInt("voiceMode", Profile.VOICE_OFF);
+        p.lang = lang();
         return p;
     }
 
@@ -66,6 +67,10 @@ public class Store extends SQLiteOpenHelper {
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
                 .putBoolean("configured", true).apply();
     }
+
+    public String lang() { return prefs.getString("lang", I18n.ES); }
+
+    public void setLang(String l) { prefs.edit().putString("lang", l).apply(); }
 
     public boolean headingHomeNow() { return prefs.getBoolean("headingHomeNow", false); }
 
@@ -130,48 +135,56 @@ public class Store extends SQLiteOpenHelper {
         return c.getTimeInMillis();
     }
 
-    /** Today's offers: count, good, marginal, bad, risky, average and best net/hour. */
-    public String todaySummary() {
+    /** Today's offers: {count, good, marginal, bad, with risk flags}. */
+    public int[] todayCounts() {
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT COUNT(*), SUM(verdict='GOOD'), SUM(verdict='MARGINAL'), SUM(verdict='BAD'), SUM(risk!='NONE'), "
-                        + "AVG(net_per_hour), MAX(net_per_hour) FROM offers WHERE ts >= ?",
+                "SELECT COUNT(*), SUM(verdict='GOOD'), SUM(verdict='MARGINAL'), SUM(verdict='BAD'), SUM(risk!='NONE') FROM offers WHERE ts >= ?",
                 new String[]{String.valueOf(startOfToday())})) {
-            if (!c.moveToFirst() || c.getInt(0) == 0) return "No offers seen yet today.";
-            return c.getInt(0) + " offers seen today\n"
-                    + "✅ " + c.getInt(1) + " good   ⚠️ " + c.getInt(2) + " marginal   ❌ " + c.getInt(3) + " bad\n"
-                    + "⛔ " + c.getInt(4) + " with risk flags\n"
-                    + "Average " + Text.crc(c.getDouble(5)) + "/h · best " + Text.crc(c.getDouble(6)) + "/h";
+            if (!c.moveToFirst()) return new int[5];
+            return new int[]{c.getInt(0), c.getInt(1), c.getInt(2), c.getInt(3), c.getInt(4)};
         }
     }
 
-    /** Best and worst places to end a trip, by average net/hour over the history. */
-    public String placeStats() {
-        StringBuilder sb = new StringBuilder();
+    /** Today's average and best net per hour. */
+    public double[] todayRates() {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT AVG(net_per_hour), MAX(net_per_hour) FROM offers WHERE ts >= ?",
+                new String[]{String.valueOf(startOfToday())})) {
+            if (!c.moveToFirst()) return new double[2];
+            return new double[]{c.getDouble(0), c.getDouble(1)};
+        }
+    }
+
+    /** Best places to end a trip, by average net/hour ("₡6.200/h  ESCAZU - ESCAZU (4)" lines). Empty if not enough data. */
+    public List<String> bestPlaces() {
+        List<String> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
                 "SELECT dropoff_loc, COUNT(*) n, AVG(net_per_hour) a FROM offers WHERE dropoff_loc != '' "
                         + "GROUP BY dropoff_loc HAVING n >= 3 ORDER BY a DESC LIMIT 5", null)) {
-            while (c.moveToNext()) sb.append(Text.crc(c.getDouble(2))).append("/h  ").append(c.getString(0))
-                    .append(" (").append(c.getInt(1)).append(")\n");
+            while (c.moveToNext()) out.add(Text.crc(c.getDouble(2)) + "/h  ·  " + c.getString(0) + "  (" + c.getInt(1) + ")");
         }
-        return sb.length() == 0 ? "Needs at least 3 offers to the same place." : sb.toString().trim();
+        return out;
     }
 
-    public String recent(int limit) {
-        SimpleDateFormat f = new SimpleDateFormat("dd/MM HH:mm", Locale.US);
-        StringBuilder sb = new StringBuilder();
+    public static class Row {
+        public long ts;
+        public double fare, km, netPerHour;
+        public int min;
+        public String verdict, dropoff, risk;
+    }
+
+    public List<Row> recent(int limit) {
+        List<Row> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
                 "SELECT ts, fare, total_km, total_min, net_per_hour, verdict, dropoff_loc, risk FROM offers ORDER BY ts DESC LIMIT " + limit, null)) {
             while (c.moveToNext()) {
-                String icon = "GOOD".equals(c.getString(5)) ? "✅" : "MARGINAL".equals(c.getString(5)) ? "⚠️" : "❌";
-                sb.append(icon).append("NONE".equals(c.getString(7)) ? "" : "⛔")
-                        .append(' ').append(f.format(new Date(c.getLong(0))))
-                        .append("  ").append(Text.crc(c.getDouble(1)))
-                        .append(" · ").append(Text.km(c.getDouble(2))).append(" · ").append(c.getInt(3)).append(" min")
-                        .append(" → ").append(Text.crc(c.getDouble(4))).append("/h")
-                        .append("\n    ").append(c.getString(6)).append('\n');
+                Row r = new Row();
+                r.ts = c.getLong(0); r.fare = c.getDouble(1); r.km = c.getDouble(2); r.min = c.getInt(3);
+                r.netPerHour = c.getDouble(4); r.verdict = c.getString(5); r.dropoff = c.getString(6); r.risk = c.getString(7);
+                out.add(r);
             }
         }
-        return sb.length() == 0 ? "No offers recorded yet." : sb.toString();
+        return out;
     }
 
     public String csv() {

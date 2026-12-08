@@ -8,6 +8,21 @@ import org.junit.Test;
 
 public class LogicTest {
 
+    private static Profile en(Profile p) { p.lang = I18n.EN; return p; }
+
+    @Test public void spanishIsDefaultAndPortugueseWorks() {
+        Offer o = OfferParser.parse(Samples.escazu());
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Evaluation es = Evaluation.of(o, p, Collections.emptyList(), 12);
+        assertTrue(es.headline().contains("BUENO"));
+        assertEquals("Bueno, 5600 por hora", es.spoken(Profile.VOICE_ALL));
+        assertTrue(es.notes.get(0).startsWith("La recogida es 68%"));
+        p.lang = I18n.PT;
+        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).headline().contains("BOM"));
+        o.cash = true;
+        assertEquals("💵 DINHEIRO — EVITAR", Evaluation.of(o, p, Collections.emptyList(), 12).riskLines.get(0));
+    }
+
     @Test public void parsesCostaRicaCard() {
         Offer o = OfferParser.parse(Samples.escazu());
         assertNotNull(o);
@@ -33,8 +48,8 @@ public class LogicTest {
 
     @Test public void electricVsGasoline() {
         Offer o = OfferParser.parse(Samples.escazu());
-        Evaluation ev = Evaluation.of(o, Profile.defaults(Profile.ELECTRIC), Collections.emptyList(), 12);
-        Evaluation gas = Evaluation.of(o, Profile.defaults(Profile.GASOLINE), Collections.emptyList(), 12);
+        Evaluation ev = Evaluation.of(o, en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
+        Evaluation gas = Evaluation.of(o, en(Profile.defaults(Profile.GASOLINE)), Collections.emptyList(), 12);
         assertEquals(Evaluation.GOOD, ev.verdict);      // ~5.600/h
         assertEquals(Evaluation.MARGINAL, gas.verdict); // ~4.500/h
         assertTrue(ev.notes.get(0).startsWith("Pickup is 68%"));
@@ -51,7 +66,7 @@ public class LogicTest {
         assertFalse(z.activeAt(12));
 
         Offer o = OfferParser.parse(Samples.escazu());
-        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
         assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.singletonList(z), 22).risk);
         assertEquals(Evaluation.RISK_NONE, Evaluation.of(o, p, Collections.singletonList(z), 12).risk);
     }
@@ -59,7 +74,7 @@ public class LogicTest {
     @Test public void newRiderFlag() {
         Offer o = OfferParser.parse(Samples.escazu());
         o.riderTrips = 2;
-        Evaluation e = Evaluation.of(o, Profile.defaults(Profile.ELECTRIC), Collections.emptyList(), 12);
+        Evaluation e = Evaluation.of(o, en(Profile.defaults(Profile.ELECTRIC)), Collections.emptyList(), 12);
         assertEquals(Evaluation.RISK_CAUTION, e.risk);
     }
 
@@ -68,7 +83,7 @@ public class LogicTest {
         lines.add(5, "Efectivo");
         Offer o = OfferParser.parse(lines);
         assertTrue(o.cash);
-        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
         Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 12);
         assertEquals(Evaluation.BAD, e.verdict);
         assertEquals(Evaluation.RISK_DANGER, e.risk);
@@ -80,7 +95,7 @@ public class LogicTest {
 
     @Test public void homeAreaAndHeadingHome() {
         Offer o = OfferParser.parse(Samples.escazu());
-        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
         p.homeTerms = "SANTA ANA";
         assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).notes.contains("🏠 Ends outside your home area"));
         assertEquals(Evaluation.GOOD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
@@ -93,7 +108,7 @@ public class LogicTest {
 
     @Test public void distanceLimits() {
         Offer o = OfferParser.parse(Samples.escazu());
-        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
         p.maxPickupKm = 3;
         assertEquals(Evaluation.BAD, Evaluation.of(o, p, Collections.emptyList(), 12).verdict);
         p.maxPickupKm = 4;
@@ -102,7 +117,7 @@ public class LogicTest {
 
     @Test public void voiceIsSilentByDefault() {
         Offer o = OfferParser.parse(Samples.escazu());
-        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
         Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 12);
         assertNull(e.spoken(p.voiceMode));
         assertNull(e.spoken(Profile.VOICE_WARNINGS));      // nothing wrong -> no sound

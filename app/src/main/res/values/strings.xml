@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reader_description">Reads the fare, distances, rider info and places on Uber Driver offer cards so Copiloto CR can show whether the trip pays your hourly target and warn about your risk zones. It only reads the Uber Driver app, never taps or accepts anything, and keeps all data on this phone.</string>
+    <string name="reader_label">Lector de ofertas Copiloto CR</string>
+    <string name="reader_description">Lee la tarifa, distancias, datos del usuario y lugares de las ofertas de Uber Driver para decirte si el viaje cumple tu meta por hora y avisarte de tus zonas de riesgo. Solo lee la app Uber Driver, nunca toca ni acepta nada, y todos los datos se quedan en este teléfono.</string>
 </resources>

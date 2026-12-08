@@ -77,32 +77,54 @@ public class OfferService extends AccessibilityService {
         Profile profile = store.profile();
         Evaluation e = Evaluation.of(offer, profile, store.zones());
         show(e);
-        speak(e.spoken(profile.voiceMode));
+        speak(e.spoken(profile.voiceMode), profile.lang);
         try { store.log(e); } catch (Exception ignored) {}
     }
 
     // ---------------- optional voice (OFF unless the driver turns it on) ----------------
     private TextToSpeech tts;
     private boolean ttsReady;
-    private String pendingSpeech;
+    private String pendingSpeech, pendingLang = I18n.ES;
 
-    private void speak(String text) {
+    private String ttsLang = "";
+
+    private static java.util.Locale localeFor(String lang) {
+        if (I18n.EN.equals(lang)) return java.util.Locale.US;
+        if (I18n.PT.equals(lang)) return new java.util.Locale("pt", "BR");
+        return new java.util.Locale("es", "MX"); // widely installed Latin American Spanish voice
+    }
+
+    private void applyLang(String lang) {
+        if (!ttsReady || lang.equals(ttsLang)) return;
+        int r = tts.setLanguage(localeFor(lang));
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            if (I18n.ES.equals(lang)) tts.setLanguage(new java.util.Locale("es"));
+        }
+        ttsLang = lang;
+    }
+
+    private void speak(String text, String lang) {
         if (text == null || text.isEmpty()) return;
         if (tts == null) {
             pendingSpeech = text;
+            pendingLang = lang;
             tts = new TextToSpeech(this, status -> {
                 ttsReady = status == TextToSpeech.SUCCESS;
                 if (ttsReady) {
                     tts.setAudioAttributes(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    applyLang(pendingLang);
                     if (pendingSpeech != null) tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "offer");
                     pendingSpeech = null;
                 }
             });
             return;
         }
-        if (ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offer");
+        if (ttsReady) {
+            applyLang(lang);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offer");
+        }
     }
 
     private void collect(AccessibilityNodeInfo node, List<String> out, int depth) {

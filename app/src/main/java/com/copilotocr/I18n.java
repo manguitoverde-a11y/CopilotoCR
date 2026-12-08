@@ -1,0 +1,164 @@
+package com.copilotocr;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** All app text in Spanish (default), English and Portuguese. Pure Java. */
+public final class I18n {
+    private I18n() {}
+
+    public static final String ES = "es", EN = "en", PT = "pt";
+    public static final String[] LANGS = {ES, EN, PT};
+
+    private static final Map<String, String[]> M = new HashMap<>();
+
+    private static void put(String key, String es, String en, String pt) { M.put(key, new String[]{es, en, pt}); }
+
+    /** Translate key; "{0}", "{1}"... are replaced by args. Unknown language falls back to Spanish. */
+    public static String t(String lang, String key, Object... args) {
+        String[] v = M.get(key);
+        if (v == null) return key;
+        int i = EN.equals(lang) ? 1 : PT.equals(lang) ? 2 : 0;
+        String s = v[i];
+        for (int a = 0; a < args.length; a++) s = s.replace("{" + a + "}", String.valueOf(args[a]));
+        return s;
+    }
+
+    static {
+        // ---------- offer card ----------
+        put("good", "BUENO", "GOOD", "BOM");
+        put("marginal", "REGULAR", "MARGINAL", "REGULAR");
+        put("bad", "MALO", "BAD", "RUIM");
+        put("detail", "Neto {0} · {1}/km · costos {2}", "Net {0} · {1}/km · costs {2}", "Líquido {0} · {1}/km · custos {2}");
+        put("pickup_share", "La recogida es {0}% de la distancia", "Pickup is {0}% of the distance", "A busca é {0}% da distância");
+        put("boost", "Incluye {0} de bono", "Includes {0} boost", "Inclui {0} de bônus");
+        put("needs", "Necesita {0} para llegar a {1}/h", "Needs {0} to reach {1}/h", "Precisa de {0} para chegar a {1}/h");
+        put("pickup_limit", "Recogida de {0} km pasa tu límite de {1} km", "Pickup {0} km is over your {1} km limit", "Busca de {0} km passa seu limite de {1} km");
+        put("trip_limit", "Viaje de {0} km pasa tu límite de {1} km", "Trip {0} km is over your {1} km limit", "Viagem de {0} km passa seu limite de {1} km");
+        put("home_in_heading", "🏠 Rumbo a casa: termina en tu zona", "🏠 Heading home: ends in your home area", "🏠 Indo pra casa: termina na sua área");
+        put("home_out_heading", "🏠 Rumbo a casa: termina FUERA de tu zona", "🏠 Heading home: ends OUTSIDE your home area", "🏠 Indo pra casa: termina FORA da sua área");
+        put("home_out", "🏠 Termina fuera de tu zona de casa", "🏠 Ends outside your home area", "🏠 Termina fora da sua área de casa");
+        put("side_pickup", "RECOGIDA", "PICKUP", "BUSCA");
+        put("side_dropoff", "DESTINO", "DROP-OFF", "DESTINO");
+        put("zone_risk", "{0} EN ZONA DE RIESGO: {1}", "{0} IN RISK ZONE: {1}", "{0} EM ZONA DE RISCO: {1}");
+        put("zone_caution", "{0} EN ZONA DE PRECAUCIÓN: {1}", "{0} IN CAUTION ZONE: {1}", "{0} EM ZONA DE ATENÇÃO: {1}");
+        put("new_rider", "Usuario nuevo (sin viajes)", "New rider (no trip history)", "Passageiro novo (sem viagens)");
+        put("few_trips", "Usuario con solo {0} viajes", "Rider has only {0} trips", "Passageiro com só {0} viagens");
+        put("low_rating", "Calificación baja {0}", "Low rider rating {0}", "Nota baixa {0}");
+        put("cash", "💵 EFECTIVO — EVITAR", "💵 CASH TRIP — AVOID", "💵 DINHEIRO — EVITAR");
+        put("cash_note", "💵 Viaje en efectivo", "💵 Cash trip", "💵 Viagem em dinheiro");
+        put("fare", "Tarifa", "Fare", "Tarifa");
+        put("pickup", "Recogida", "Pickup", "Busca");
+        put("trip", "Viaje", "Trip", "Viagem");
+        put("rider", "Usuario", "Rider", "Passageiro");
+        put("trips", "viajes", "trips", "viagens");
+        put("verified", "verificado", "verified", "verificado");
+
+        // ---------- voice ----------
+        put("v_good", "Bueno", "Good", "Bom");
+        put("v_marginal", "Regular", "Marginal", "Regular");
+        put("v_bad", "Malo", "Bad", "Ruim");
+        put("v_money", "{0}, {1} por hora", "{0}, {1} per hour", "{0}, {1} por hora");
+        put("v_cash", "Viaje en efectivo, evitar", "Cash trip, avoid", "Viagem em dinheiro, evitar");
+        put("v_risk", "Zona de riesgo, {0}", "Risk zone, {0}", "Zona de risco, {0}");
+        put("v_caution", "Zona de precaución, {0}", "Caution zone, {0}", "Zona de atenção, {0}");
+        put("v_few", "Usuario con pocos viajes", "Rider with few trips", "Passageiro com poucas viagens");
+        put("v_low", "Calificación baja", "Low rider rating", "Nota baixa");
+        put("v_out_home", "Fuera de tu zona", "Outside home area", "Fora da sua área");
+
+        // ---------- home screen ----------
+        put("tagline", "Te dice si una oferta vale la pena. Nunca toca nada por ti.",
+                "Tells you if an offer is worth it. Never taps anything for you.",
+                "Diz se uma oferta vale a pena. Nunca toca em nada por você.");
+        put("reader_on", "● Lector activo", "● Reader is on", "● Leitor ativo");
+        put("reader_off", "● Lector apagado · toca aquí", "● Reader is off · tap here", "● Leitor desligado · toque aqui");
+        put("restricted", "¿Interruptor gris? Ajustes → Apps → Copiloto CR → ⋮ → Permitir ajustes restringidos",
+                "Switch greyed out? Settings → Apps → Copiloto CR → ⋮ → Allow restricted settings",
+                "Botão cinza? Configurações → Apps → Copiloto CR → ⋮ → Permitir configurações restritas");
+        put("today", "HOY", "TODAY", "HOJE");
+        put("avg_hour", "promedio por hora", "average per hour", "média por hora");
+        put("no_offers", "Aún no hay ofertas hoy", "No offers yet today", "Nenhuma oferta hoje ainda");
+        put("offers", "ofertas", "offers", "ofertas");
+        put("heading_on", "🏠  Rumbo a casa: ACTIVO", "🏠  Heading home: ON", "🏠  Indo pra casa: ATIVO");
+        put("heading_off", "🏠  Rumbo a casa", "🏠  Heading home", "🏠  Indo pra casa");
+        put("tile_vehicle", "Vehículo", "Vehicle", "Veículo");
+        put("tile_zones", "Zonas", "Zones", "Zonas");
+        put("tile_rules", "Reglas", "Rules", "Regras");
+        put("tile_history", "Historial", "History", "Histórico");
+        put("test", "🧪  Probar con una oferta de ejemplo", "🧪  Test with a sample offer", "🧪  Testar com uma oferta de exemplo");
+        put("sample_title", "Ejemplo: oferta real en Escazú", "Sample: real Escazú offer", "Exemplo: oferta real em Escazú");
+        put("back", "←  Atrás", "←  Back", "←  Voltar");
+        put("save", "Guardar", "Save", "Salvar");
+        put("saved", "Guardado ✓", "Saved ✓", "Salvo ✓");
+        put("ok", "OK", "OK", "OK");
+        put("cancel", "Cancelar", "Cancel", "Cancelar");
+
+        // ---------- vehicle ----------
+        put("Electric", "⚡ Eléctrico", "⚡ Electric", "⚡ Elétrico");
+        put("Gasoline", "⛽ Gasolina", "⛽ Gasoline", "⛽ Gasolina");
+        put("Diesel", "🛢️ Diésel", "🛢️ Diesel", "🛢️ Diesel");
+        put("Hybrid", "🔋 Híbrido", "🔋 Hybrid", "🔋 Híbrido");
+        put("Motorcycle", "🏍️ Moto", "🏍️ Motorcycle", "🏍️ Moto");
+        put("km_kwh", "km por kWh", "km per kWh", "km por kWh");
+        put("km_l", "km por litro", "km per liter", "km por litro");
+        put("price_kwh", "₡ por kWh", "₡ per kWh", "₡ por kWh");
+        put("price_l", "₡ por litro", "₡ per liter", "₡ por litro");
+        put("maint", "Mantenimiento y llantas, ₡ por km", "Maintenance & tires, ₡ per km", "Manutenção e pneus, ₡ por km");
+        put("fixed", "Costos fijos por hora, ₡ (seguro, alquiler…)", "Fixed costs per hour, ₡ (insurance, rental…)", "Custos fixos por hora, ₡ (seguro, aluguel…)");
+        put("fee", "Comisión extra % (0 si Uber ya muestra tu ganancia)", "Extra commission % (0 if Uber already shows your earnings)", "Comissão extra % (0 se a Uber já mostra seu ganho)");
+        put("target", "Meta neta por hora, ₡ (5000 ≈ US$10)", "Net target per hour, ₡ (5000 ≈ US$10)", "Meta líquida por hora, ₡ (5000 ≈ US$10)");
+        put("estimates", "Valores iniciales aproximados: pon tus datos reales.", "Starting values are rough: enter your real numbers.", "Valores iniciais aproximados: coloque seus dados reais.");
+
+        // ---------- rules ----------
+        put("avoid_cash", "💵  Evitar efectivo", "💵  Avoid cash", "💵  Evitar dinheiro");
+        put("avoid_cash_hint", "Tarjeta roja aunque pague bien", "Red card even if it pays well", "Cartão vermelho mesmo pagando bem");
+        put("home_area", "🏠  Zona de casa", "🏠  Home area", "🏠  Área de casa");
+        put("home_area_hint", "Como los escribe Uber, separados por coma. Ej: ESCAZU, SANTA ANA",
+                "As Uber writes them, comma-separated. E.g. ESCAZU, SANTA ANA",
+                "Como a Uber escreve, separados por vírgula. Ex: ESCAZU, SANTA ANA");
+        put("home_after", "Rumbo a casa automático desde la hora (0-23, vacío = nunca)",
+                "Heading home automatically from hour (0-23, empty = never)",
+                "Indo pra casa automático a partir da hora (0-23, vazio = nunca)");
+        put("limits", "📏  Distancias", "📏  Distances", "📏  Distâncias");
+        put("max_pickup", "Máx. km hasta la recogida (0 = sin límite)", "Max km to pickup (0 = no limit)", "Máx. km até a busca (0 = sem limite)");
+        put("max_trip", "Máx. km del viaje (0 = sin límite)", "Max trip km (0 = no limit)", "Máx. km da viagem (0 = sem limite)");
+        put("voice", "🔊  Voz", "🔊  Voice", "🔊  Voz");
+        put("voice_off", "🔇 Apagada", "🔇 Off", "🔇 Desligada");
+        put("voice_warn", "⚠️ Alertas", "⚠️ Warnings", "⚠️ Alertas");
+        put("voice_all", "🔊 Todo", "🔊 Everything", "🔊 Tudo");
+        put("rider_rules", "👤  Usuario", "👤  Rider", "👤  Passageiro");
+        put("min_trips", "Alertar si tiene menos viajes que", "Warn if fewer trips than", "Alertar se tiver menos viagens que");
+        put("min_rating", "Alertar si la calificación es menor a", "Warn if rating below", "Alertar se a nota for menor que");
+
+        // ---------- zones ----------
+        put("zones_hint", "Uber muestra BARRIO - DISTRITO - CANTÓN. Agrega los lugares que quieres evitar.",
+                "Uber shows NEIGHBOURHOOD - DISTRICT - CANTON. Add the places you want to avoid.",
+                "A Uber mostra BAIRRO - DISTRITO - CANTÃO. Adicione os lugares que quer evitar.");
+        put("add_zone", "+  Agregar zona", "+  Add zone", "+  Adicionar zona");
+        put("no_zones", "Sin zonas todavía", "No zones yet", "Nenhuma zona ainda");
+        put("zone_new", "Nueva zona", "New zone", "Nova zona");
+        put("zone_edit", "Editar zona", "Edit zone", "Editar zona");
+        put("zone_name", "Nombre", "Name", "Nome");
+        put("zone_terms", "Lugares como los escribe Uber, separados por coma", "Places as Uber writes them, comma-separated", "Lugares como a Uber escreve, separados por vírgula");
+        put("level_danger", "⛔ Peligro", "⛔ Danger", "⛔ Perigo");
+        put("level_caution", "⚠️ Precaución", "⚠️ Caution", "⚠️ Atenção");
+        put("side_both", "Recogida o destino", "Pickup or drop-off", "Busca ou destino");
+        put("side_pickup_only", "Solo recogida", "Pickup only", "Só busca");
+        put("side_dropoff_only", "Solo destino", "Drop-off only", "Só destino");
+        put("hours_from", "Desde la hora (vacío = todo el día)", "From hour (empty = all day)", "A partir da hora (vazio = o dia todo)");
+        put("hours_to", "Hasta la hora (ej. 20 → 5 de noche)", "Until hour (e.g. 20 → 5 at night)", "Até a hora (ex. 20 → 5 à noite)");
+        put("note", "Nota (opcional)", "Note (optional)", "Nota (opcional)");
+        put("all_day", "todo el día", "all day", "o dia todo");
+        put("delete", "Eliminar", "Delete", "Excluir");
+        put("need_terms", "Agrega al menos un lugar", "Add at least one place", "Adicione pelo menos um lugar");
+
+        // ---------- history ----------
+        put("best_places", "🏆  Mejores destinos", "🏆  Best drop-off places", "🏆  Melhores destinos");
+        put("best_empty", "Se necesitan 3 ofertas o más al mismo lugar", "Needs 3+ offers to the same place", "Precisa de 3+ ofertas para o mesmo lugar");
+        put("recent", "🕒  Últimas ofertas", "🕒  Recent offers", "🕒  Últimas ofertas");
+        put("no_history", "Sin ofertas registradas", "No offers recorded yet", "Nenhuma oferta registrada");
+        put("export", "📤  Exportar CSV", "📤  Export CSV", "📤  Exportar CSV");
+        put("clear", "🗑️  Borrar", "🗑️  Clear", "🗑️  Apagar");
+        put("clear_confirm", "¿Borrar todas las ofertas?", "Delete all recorded offers?", "Apagar todas as ofertas?");
+    }
+}
