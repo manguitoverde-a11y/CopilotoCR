@@ -180,6 +180,42 @@ public class LogicTest {
         assertEquals(4, Areas.aggregate(rows, Areas.ALL, 350).size());
     }
 
+    @Test public void realHourlyIncludesWaiting() {
+        Days.Day d = new Days.Day();
+        d.uberEarned = 30000; d.costs = 6000; d.onlineMin = 300; // 5 h connected
+        assertEquals(4800, d.realPerHour(), 0.01);               // (30.000 − 6.000) ÷ 5 h
+        assertEquals(Days.OK, Days.grade(d, 5000));               // within 25% of a ₡5.000 goal
+        d.onlineMin = 240;
+        assertEquals(Days.GOOD, Days.grade(d, 5000));             // ₡6.000/h
+        Days.Day empty = new Days.Day();
+        assertEquals(Days.NO_DATA, Days.grade(empty, 5000));
+        // Without Uber's counter, accepted fares are the fallback
+        Days.Day est = new Days.Day();
+        est.fares = 10000; est.costs = 2000; est.onlineMin = 120;
+        assertEquals(4000, est.realPerHour(), 0.01);
+        assertEquals(Days.BAD, Days.grade(est, 6000));
+    }
+
+    @Test public void sessionsFollowUbersStatus() {
+        long t0 = Days.dayStart(System.currentTimeMillis()) + 8 * 3600_000L; // 8:00 today
+        Days.Sessions s = new Days.Sessions();
+        assertNull(s.online(t0));
+        assertNull(s.online(t0 + 30 * Days.MIN));
+        assertEquals(60, s.openMinutes(Days.dayStart(t0), t0 + 60 * Days.MIN), 0.01);
+        s.online(t0 + 70 * Days.MIN);
+        long[] done = s.offline(t0 + 90 * Days.MIN);
+        assertEquals(90, (done[1] - done[0]) / Days.MIN);
+        // Status not seen for over 45 min: the session ends 5 min after it was last seen
+        s.online(t0 + 120 * Days.MIN);
+        long[] gap = s.online(t0 + 300 * Days.MIN);
+        assertEquals(5, (gap[1] - gap[0]) / Days.MIN);
+        // Midnight splits a session across two days
+        List<double[]> parts = Days.split(Days.dayStart(t0) + 23 * 3600_000L, Days.dayStart(t0) + 25 * 3600_000L);
+        assertEquals(2, parts.size());
+        assertEquals(60, parts.get(0)[1], 0.01);
+        assertEquals(60, parts.get(1)[1], 0.01);
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }

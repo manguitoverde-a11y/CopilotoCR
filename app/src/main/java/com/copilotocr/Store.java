@@ -23,7 +23,7 @@ public class Store extends SQLiteOpenHelper {
     private final Context appContext;
 
     public Store(Context c) {
-        super(c.getApplicationContext(), "copiloto.db", null, 2);
+        super(c.getApplicationContext(), "copiloto.db", null, 3);
         appContext = c.getApplicationContext();
         prefs = c.getApplicationContext().getSharedPreferences("copiloto", Context.MODE_PRIVATE);
     }
@@ -32,10 +32,16 @@ public class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE offers (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, product TEXT, fare REAL, boost REAL, "
                 + "total_min INTEGER, total_km REAL, pickup_km REAL, trip_km REAL, rating REAL, rider_trips INTEGER, "
                 + "pickup_loc TEXT, dropoff_loc TEXT, net REAL, net_per_hour REAL, verdict TEXT, risk TEXT, risk_text TEXT, accepted INTEGER DEFAULT 0)");
+        createDays(db);
+    }
+
+    private static void createDays(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, uber_earned REAL DEFAULT -1, online_min REAL DEFAULT 0)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
         if (o < 2) db.execSQL("ALTER TABLE offers ADD COLUMN accepted INTEGER DEFAULT 0");
+        if (o < 3) createDays(db);
     }
 
     // ---------- Profile ----------
@@ -193,7 +199,92 @@ public class Store extends SQLiteOpenHelper {
     /** Today's earnings exactly as Uber shows them on its home screen. */
     public void setUberEarnedToday(double crc) {
         prefs.edit().putLong("uberEarnedDay", startOfToday()).putFloat("uberEarned", (float) crc).apply();
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            db.execSQL("INSERT OR IGNORE INTO days (day) VALUES (?)", new Object[]{startOfToday()});
+            db.execSQL("UPDATE days SET uber_earned = ? WHERE day = ?", new Object[]{crc, startOfToday()});
+        } catch (Exception ignored) {}
     }
+
+    // ---------- Online time & real ₡/h ----------
+    private Days.Sessions sessions;
+
+    private Days.Sessions sessions() {
+        if (sessions == null) {
+            sessions = new Days.Sessions();
+            sessions.since = prefs.getLong("sessSince", 0);
+            sessions.lastSeen = prefs.getLong("sessSeen", 0);
+        }
+        return sessions;
+    }
+
+    private void saveSessions() {
+        prefs.edit().putLong("sessSince", sessions.since).putLong("sessSeen", sessions.lastSeen).apply();
+    }
+
+    /** Uber's status says online (call at most every ~30 s). */
+    public synchronized void sessionOnline(long now) {
+        long[] done = sessions().online(now);
+        if (done != null) addOnline(done[0], done[1]);
+        saveSessions();
+    }
+
+    /** Uber's status says offline. */
+    public synchronized void sessionOffline(long now) {
+        long[] done = sessions().offline(now);
+        if (done != null) addOnline(done[0], done[1]);
+        saveSessions();
+    }
+
+    private void addOnline(long start, long end) {
+        SQLiteDatabase db = getWritableDatabase();
+        for (double[] part : Days.split(start, end)) {
+            db.execSQL("INSERT OR IGNORE INTO days (day) VALUES (?)", new Object[]{(long) part[0]});
+            db.execSQL("UPDATE days SET online_min = online_min + ? WHERE day = ?", new Object[]{part[1], (long) part[0]});
+        }
+    }
+
+    /** The last n days, oldest first, today last (open session included). */
+    public List<Days.Day> days(int n) {
+        List<Days.Day> out = new ArrayList<>();
+        long today = Days.dayStart(System.currentTimeMillis());
+        SQLiteDatabase db = getReadableDatabase();
+        for (int i = n - 1; i >= 0; i--) {
+            long start = Days.dayStart(today - i * Days.DAY + 3 * 3600_000L);
+            long end = Days.dayStart(start + Days.DAY + 3 * 3600_000L);
+            Days.Day d = new Days.Day();
+            d.start = start;
+            try (Cursor c = db.rawQuery("SELECT uber_earned, online_min FROM days WHERE day = ?", new String[]{String.valueOf(start)})) {
+                if (c.moveToFirst()) { d.uberEarned = c.getDouble(0); d.onlineMin = c.getDouble(1); }
+            }
+            try (Cursor c = db.rawQuery("SELECT COUNT(*), COALESCE(SUM(fare),0), COALESCE(SUM(fare - net),0), COALESCE(MAX(net),0) "
+                    + "FROM offers WHERE accepted = 1 AND ts >= ? AND ts < ?", new String[]{String.valueOf(start), String.valueOf(end)})) {
+                if (c.moveToFirst()) { d.trips = c.getInt(0); d.fares = c.getDouble(1); d.costs = c.getDouble(2); d.bestNet = c.getDouble(3); }
+            }
+            if (i == 0) d.onlineMin += sessions().openMinutes(start, System.currentTimeMillis());
+            out.add(d);
+        }
+        return out;
+    }
+
+    /** Best accepted trip since a time: {net, netPerHour, totalMin, ts} plus places; null if none. */
+    public static final class Best { public double net, perHour; public int min; public long ts; public String from = "", to = ""; }
+
+    public Best bestTrip(long since) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT net, net_per_hour, total_min, ts, pickup_loc, dropoff_loc FROM offers "
+                + "WHERE accepted = 1 AND ts >= ? ORDER BY net DESC LIMIT 1", new String[]{String.valueOf(since)})) {
+            if (!c.moveToFirst()) return null;
+            Best b = new Best();
+            b.net = c.getDouble(0); b.perHour = c.getDouble(1); b.min = c.getInt(2); b.ts = c.getLong(3);
+            b.from = Areas.key(c.getString(4)); b.to = Areas.key(c.getString(5));
+            return b;
+        }
+    }
+
+    public long startOfTodayPublic() { return startOfToday(); }
+
+    public String getStr(String k, String def) { return prefs.getString(k, def); }
+    public void putStr(String k, String v) { prefs.edit().putString(k, v).apply(); }
 
     public boolean hasUberEarnedToday() { return prefs.getLong("uberEarnedDay", 0) == startOfToday(); }
 

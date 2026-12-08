@@ -1,0 +1,110 @@
+package com.copilotocr;
+
+import java.util.Calendar;
+
+/**
+ * Real earnings per day: what Uber paid, minus the cost of the trips, divided by the hours connected —
+ * waiting time included. That is the honest ₡/h, unlike a single offer's ₡/h. Pure Java.
+ */
+public final class Days {
+    private Days() {}
+
+    public static final long MIN = 60_000L, DAY = 24 * 60 * MIN;
+    /** At least this much online time before a day's ₡/h means anything. */
+    public static final double MIN_ONLINE = 15;
+
+    public static final class Day {
+        public long start;
+        public double uberEarned = -1;   // Uber's own counter for that day; -1 = never seen
+        public double fares;             // sum of accepted fares (fallback when Uber's counter wasn't seen)
+        public double costs;             // energy + maintenance + fixed of accepted trips
+        public double onlineMin;
+        public int trips;
+        public double bestNet;
+
+        public double earned() { return uberEarned >= 0 ? uberEarned : fares; }
+        public double net() { return Math.max(0, earned() - costs); }
+        public boolean hasData() { return onlineMin >= MIN_ONLINE && earned() > 0; }
+        /** Net ₡ per connected hour, waiting included; -1 = not enough data. */
+        public double realPerHour() { return hasData() ? net() / (onlineMin / 60.0) : -1; }
+    }
+
+    public static final int NO_DATA = 0, BAD = 1, OK = 2, GOOD = 3;
+
+    /** Good day = real ₡/h at or above the hourly goal; OK = within 25% of it; else bad. */
+    public static int grade(Day d, double target) {
+        double r = d.realPerHour();
+        if (r < 0) return NO_DATA;
+        if (r >= target) return GOOD;
+        if (r >= 0.75 * target) return OK;
+        return BAD;
+    }
+
+    public static long dayStart(long ts) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(ts);
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    /** Splits [start, end) at midnights: {dayStart, minutes} pairs. */
+    public static java.util.List<double[]> split(long start, long end) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        long s = start;
+        while (s < end) {
+            long d = dayStart(s);
+            long next = dayStart(d + DAY + 3 * 3600_000L); // DST-safe next midnight
+            long e = Math.min(end, next);
+            out.add(new double[]{d, (e - s) / (double) MIN});
+            s = e;
+        }
+        return out;
+    }
+
+    /**
+     * Online sessions from Uber's own status ("Estás conectado" / "Estás desconectado"). The status is only
+     * seen while Uber is on screen (a trip with Waze open can hide it a while), so a long silence closes the session shortly after it was last seen.
+     */
+    public static final class Sessions {
+        public static final long GAP = 45 * MIN, TAIL = 5 * MIN, MAX = 14 * 60 * MIN;
+        public long since, lastSeen;
+
+        /** Uber says online. Returns a finished session to record, or null. */
+        public long[] online(long now) {
+            long[] closed = null;
+            if (since > 0 && now - lastSeen > GAP) {
+                closed = span(since, lastSeen + TAIL);
+                since = 0;
+            }
+            if (since == 0) since = now;
+            lastSeen = now;
+            return closed;
+        }
+
+        /** Uber says offline. Returns the session to record, or null. */
+        public long[] offline(long now) {
+            if (since == 0) return null;
+            long end = now - lastSeen > GAP ? lastSeen + TAIL : now;
+            long[] s = span(since, end);
+            since = 0;
+            return s;
+        }
+
+        /** Minutes of the open session that fall on or after dayStart. */
+        public double openMinutes(long dayStart, long now) {
+            if (since == 0) return 0;
+            long end = Math.min(now, lastSeen + (now - lastSeen > GAP ? TAIL : GAP));
+            end = Math.min(end, since + MAX);
+            long s = Math.max(since, dayStart);
+            return end > s ? (end - s) / (double) MIN : 0;
+        }
+
+        private static long[] span(long s, long e) {
+            e = Math.min(e, s + MAX);
+            return e > s ? new long[]{s, e} : null;
+        }
+    }
+}

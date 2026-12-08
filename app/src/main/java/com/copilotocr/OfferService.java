@@ -424,10 +424,28 @@ public class OfferService extends AccessibilityService {
             }
             if (it.id.endsWith("status_label_leading")) {
                 String t = it.text.toLowerCase(Locale.ROOT);
-                if (t.contains("desconectado") || t.contains("offline")) uberOffline = true;
-                else if (t.contains("conectado") || t.contains("buscando") || t.contains("online")) uberOffline = false;
+                if (t.contains("desconectado") || t.contains("offline")) { uberOffline = true; statusKnown = true; }
+                else if (t.contains("conectado") || t.contains("buscando") || t.contains("online")) { uberOffline = false; statusKnown = true; }
             }
-            if (it.id.endsWith("go_online_button")) uberOffline = true;
+            if (it.id.endsWith("go_online_button")) { uberOffline = true; statusKnown = true; }
+        }
+        // Count time only once Uber has actually told us its status (during a trip it keeps the last one)
+        if (statusKnown) trackSession();
+    }
+
+    /** Online time for the real ₡/h: Uber's own online/offline status, saved at most every 30 s. */
+    private boolean statusKnown;
+    private long lastSessionMark;
+    private boolean lastSessionOffline = true;
+
+    private void trackSession() {
+        long now = System.currentTimeMillis();
+        if (uberOffline != lastSessionOffline || now - lastSessionMark > 30_000) {
+            lastSessionMark = now;
+            lastSessionOffline = uberOffline;
+            try {
+                if (uberOffline) store.sessionOffline(now); else store.sessionOnline(now);
+            } catch (Exception ignored) {}
         }
     }
 

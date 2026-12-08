@@ -31,16 +31,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-/** The app, built from the approved mockup: dark, one mint accent, line icons, big touch targets. */
+/**
+ * The app, built from the approved v2 mockup: navy, silver and lavender. Lavender is only for what you tap
+ * or what is switched on; green, amber, red, gold and rainbow keep one meaning each: how good an offer is.
+ */
 public class MainActivity extends Activity {
-    private static final int BG = 0xFF0B0D10, SURFACE = 0xFF14171C, SURFACE2 = 0xFF1A1E24, FIELD = 0xFF1F2329,
-            LINE = 0xFF242830, TXT = 0xFFEEF1F5, SUB = 0xFF8B93A1, MINT = 0xFF2BD4A4, AMBER = 0xFFFBBF24,
-            ROSE = 0xFFF87171, ON_MINT = 0xFF0B0D10, MUTED = 0xFF5C626A;
+    private static final int BG = 0xFF0A1A2F, SURFACE = 0xFF10233D, SURFACE2 = 0xFF0C1E35, FIELD = 0xFF0C1E35,
+            LINE = 0xFF1F3657, LINE2 = 0xFF2A4468, SHEET = 0xFF132B4B, TXT = 0xFFEEF1F6, SUB = 0xFFB0B7C0,
+            MINT = 0xFF2BD4A4, AMBER = 0xFFFBBF24, ROSE = 0xFFF87171, MUTED = 0xFF8C97A8,
+            ACCENT = 0xFFDCD0FF, ACCENT_SOFT = 0x1FDCD0FF, GLOW = 0xFF9F8CF0, ON_ACCENT = 0xFF0A1A2F;
     private static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL),
             REG = Typeface.create("sans-serif", Typeface.NORMAL),
             MED = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final String HOME = "home", SETUP = "setup", VEHICLE = "vehicle", ZONES = "zones",
-            RULES = "rules", HISTORY = "history", MAP = "map";
+            HISTORY = "history", MAP = "map", EARN = "earn", AVOID = "avoid", HOME_AREA = "home_area",
+            MORE = "more", GUIDE = "guide";
     private org.osmdroid.views.MapView mapView;
     private int mapPeriod = Areas.ALL;
     private static final int NUM = InputType.TYPE_CLASS_NUMBER, DEC = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
@@ -109,7 +114,11 @@ public class MainActivity extends Activity {
             case SETUP: setup(); break;
             case VEHICLE: vehicle(); break;
             case ZONES: zones(); break;
-            case RULES: rules(); break;
+            case EARN: earn(); break;
+            case AVOID: avoid(); break;
+            case HOME_AREA: homeArea(); break;
+            case MORE: more(); break;
+            case GUIDE: guide(); break;
             case HISTORY: history(); break;
             case MAP: mapPage(); break;
             default: home(); break;
@@ -193,9 +202,10 @@ public class MainActivity extends Activity {
     }
 
     private TextView primary(ViewGroup parent, String s, View.OnClickListener l) {
-        TextView b = text(null, s, 16, ON_MINT, MED);
+        TextView b = text(null, s, 16, ON_ACCENT, MED);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(shape(MINT, 16, 0));
+        b.setBackground(shape(ACCENT, 16, 0));
+        glow(b);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
         lp.topMargin = dp(18);
@@ -239,8 +249,8 @@ public class MainActivity extends Activity {
     }
 
     private void seg(TextView s, boolean on) {
-        s.setBackground(on ? shape(MINT, 11, 0) : null);
-        s.setTextColor(on ? ON_MINT : SUB);
+        s.setBackground(on ? shape(ACCENT, 11, 0) : null);
+        s.setTextColor(on ? ON_ACCENT : SUB);
     }
 
     private EditText input(String value, int type) {
@@ -286,8 +296,8 @@ public class MainActivity extends Activity {
         Switch sw = new Switch(this);
         sw.setChecked(on);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[]{MINT, 0xFF8B93A1}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{0x802BD4A4, 0xFF2A2F37}));
+        sw.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, 0xFF5B6B82}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{0x809F8CF0, 0xFF1A3050}));
         return sw;
     }
 
@@ -361,167 +371,433 @@ public class MainActivity extends Activity {
         return KeepAlive.readerEnabled(this) && (KeepAlive.canSelfRepair(this) || KeepAlive.batteryUnrestricted(this));
     }
 
-    // ===================== HOME =====================
+    // ===================== v2 building blocks =====================
+    /** Soft lavender glow under what you can tap (buttons, the active switch). */
+    private void glow(View v) {
+        v.setElevation(dp(8));
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            v.setOutlineAmbientShadowColor(GLOW);
+            v.setOutlineSpotShadowColor(GLOW);
+        }
+    }
+
+    /** Small "?" (44dp touch target) that opens a plain-language help sheet. */
+    private View helpButton(ViewGroup parent, String key) {
+        android.widget.FrameLayout hit = new android.widget.FrameLayout(this);
+        TextView q = text(null, "?", 13, SUB, MED);
+        q.setGravity(Gravity.CENTER);
+        q.setBackground(shape(0x00000000, 14, LINE2));
+        hit.addView(q, new android.widget.FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
+        hit.setContentDescription(t("what_is_this"));
+        hit.setOnClickListener(v -> helpSheet(key));
+        parent.addView(hit, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        return hit;
+    }
+
+    /** Bottom sheet: title, plain explanation, an example in colones, "Got it". */
+    private void helpSheet(String key) {
+        android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(20), dp(12), dp(20), dp(24));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(SHEET);
+        float r = dp(24);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        bg.setStroke(Math.max(1, dp(1)), LINE2);
+        sheet.setBackground(bg);
+        View handle = new View(this);
+        handle.setBackground(shape(LINE2, 2, 0));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(dp(40), dp(4));
+        hp.gravity = Gravity.CENTER_HORIZONTAL;
+        hp.bottomMargin = dp(14);
+        sheet.addView(handle, hp);
+        text(sheet, t("h_" + key + "_t"), 19, TXT, MED);
+        TextView body = text(sheet, t("h_" + key), 15, SUB, REG);
+        body.setLineSpacing(0, 1.35f);
+        body.setPadding(0, dp(8), 0, 0);
+        if (I18n.has("h_" + key + "_ex")) {
+            LinearLayout ex = new LinearLayout(this);
+            ex.setOrientation(LinearLayout.VERTICAL);
+            ex.setPadding(dp(14), dp(12), dp(14), dp(12));
+            ex.setBackground(shape(SURFACE2, 14, 0));
+            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ep.topMargin = dp(14);
+            sheet.addView(ex, ep);
+            text(ex, t("example"), 13, ACCENT, MED);
+            TextView et = text(ex, t("h_" + key + "_ex"), 15, TXT, REG);
+            et.setLineSpacing(0, 1.3f);
+            et.setPadding(0, dp(4), 0, 0);
+        }
+        primary(sheet, t("got_it"), v -> d.dismiss());
+        d.setContentView(sheet);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setDimAmount(0.6f);
+        }
+        d.show();
+    }
+
+    /** A home module: rounded panel with a small caps title and its own "?". */
+    private LinearLayout module(String title, String helpKey) {
+        LinearLayout m = card(content, SURFACE, LINE);
+        m.setPadding(dp(16), dp(6), dp(8), dp(16));
+        LinearLayout h = hrow(m);
+        TextView tt = caps(h, title);
+        tt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (helpKey != null) helpButton(h, helpKey);
+        return m;
+    }
+
+    /** Icon box + title/subtitle + switch, with an optional "?". */
+    private Switch switchRow(ViewGroup parent, int res, int iconColor, String title, String sub, boolean on, String helpKey) {
+        LinearLayout r = hrow(parent);
+        r.setPadding(0, dp(10), 0, dp(10));
+        iconBox(r, res, iconColor, (iconColor & 0x00FFFFFF) | 0x1F000000, 40, 12);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), 0, dp(4), 0);
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(col, title, 15, TXT, MED);
+        if (sub != null) text(col, sub, 12, SUB, REG).setPadding(0, dp(2), 0, 0);
+        if (helpKey != null) helpButton(r, helpKey);
+        Switch sw = styledSwitch(on);
+        r.addView(sw);
+        return sw;
+    }
+
+    /** unitRow with a "?" next to the label. */
+    private EditText unitRowH(ViewGroup parent, String label, String value, String unit, boolean divider, String helpKey) {
+        if (divider) divider(parent, 0);
+        LinearLayout r = hrow(parent);
+        r.setPadding(0, dp(6), 0, dp(6));
+        TextView l = text(r, label, 15, TXT, REG);
+        l.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (helpKey != null) helpButton(r, helpKey);
+        EditText e = input(value, DEC);
+        e.setGravity(Gravity.CENTER);
+        r.addView(e, new LinearLayout.LayoutParams(dp(84), dp(44)));
+        TextView u = text(r, unit, 13, SUB, REG);
+        u.setPadding(dp(8), 0, 0, 0);
+        u.setLayoutParams(new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT));
+        return e;
+    }
+
+    /** A line of explanation under a setting. */
+    private TextView note(ViewGroup parent, String s) {
+        TextView tv = text(parent, s, 13, SUB, REG);
+        tv.setLineSpacing(0, 1.3f);
+        tv.setPadding(0, dp(2), dp(8), dp(4));
+        return tv;
+    }
+
+    private View topPill(ViewGroup parent) {
+        TextView tv = text(null, t("top"), 10, 0xFF1A1405, MED);
+        tv.setLetterSpacing(0.12f);
+        tv.setPadding(dp(7), dp(2), dp(7), dp(2));
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFDE68A, 0xFFF59E0B});
+        g.setCornerRadius(dp(6));
+        tv.setBackground(g);
+        if (parent != null) parent.addView(tv);
+        return tv;
+    }
+
+    private boolean moduleShown(String key) { return !("," + store.getStr("hiddenModules", "") + ",").contains("," + key + ","); }
+
+    private static final String[] MODULES = {"today", "week", "heading", "map", "keep"};
+
+    private void editHome() {
+        String[] names = {t("today"), t("week"), t("heading_off"), t("map_title"), t("keep_alive")};
+        boolean[] on = new boolean[MODULES.length];
+        for (int i = 0; i < MODULES.length; i++) on[i] = moduleShown(MODULES[i]);
+        dialog().setTitle(t("edit_home_q"))
+                .setMultiChoiceItems(names, on, (dlg, i, checked) -> on[i] = checked)
+                .setPositiveButton(t("save"), (dlg, w) -> {
+                    StringBuilder hidden = new StringBuilder();
+                    for (int i = 0; i < MODULES.length; i++) if (!on[i]) hidden.append(hidden.length() > 0 ? "," : "").append(MODULES[i]);
+                    store.putStr("hiddenModules", hidden.toString());
+                    show(HOME);
+                }).show();
+    }
+
+    private LinearLayout linkRow(int res, String title, String right, View.OnClickListener l) {
+        LinearLayout r = hrow(content);
+        r.setPadding(dp(16), dp(14), dp(14), dp(14));
+        r.setBackground(shape(0x00000000, 18, LINE2));
+        r.setMinimumHeight(dp(52));
+        ((LinearLayout.LayoutParams) r.getLayoutParams()).topMargin = dp(12);
+        icon(r, res, ACCENT, 20);
+        TextView tt = text(r, title, 15, TXT, MED);
+        tt.setPadding(dp(12), 0, 0, 0);
+        tt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (right != null) text(r, right, 13, SUB, REG).setPadding(0, 0, dp(8), 0);
+        icon(r, R.drawable.ic_chevron, SUB, 16);
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    // ===================== HOME (modules) =====================
     private void home() {
-        // Header: logo + name, language
+        // Header: logo, name, language, "?" → card guide
         LinearLayout header = hrow(content);
         header.setMinimumHeight(dp(44));
-        iconBox(header, R.drawable.ic_shield, ON_MINT, MINT, 34, 10);
-        TextView name = text(header, "Copiloto", 20, TXT, MED);
+        LinearLayout logo = iconBox(header, R.drawable.ic_shield, ON_ACCENT, ACCENT, 34, 10);
+        glow(logo);
+        TextView name = text(header, "Copiloto", 22, TXT, MED);
         name.setPadding(dp(10), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout lang = hrow(header);
-        lang.setPadding(dp(12), 0, dp(12), 0);
-        lang.setMinimumHeight(dp(36));
+        TextView lang = text(header, store.lang().toUpperCase(Locale.ROOT), 13, SUB, MED);
+        lang.setGravity(Gravity.CENTER);
+        lang.setPadding(dp(14), 0, dp(14), 0);
         lang.setBackground(shape(SURFACE, 18, LINE));
-        icon(lang, R.drawable.ic_globe, SUB, 16);
-        TextView lt = text(lang, store.lang().toUpperCase(Locale.ROOT), 13, TXT, MED);
-        lt.setPadding(dp(6), 0, 0, 0);
+        lang.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
         lang.setOnClickListener(v -> {
             String cur = store.lang();
-            String next = I18n.ES.equals(cur) ? I18n.EN : I18n.EN.equals(cur) ? I18n.PT : I18n.ES;
-            store.setLang(next);
+            store.setLang(I18n.ES.equals(cur) ? I18n.EN : I18n.EN.equals(cur) ? I18n.PT : I18n.ES);
             draft = store.profile();
             show(HOME);
         });
+        View sp = new View(this);
+        header.addView(sp, new LinearLayout.LayoutParams(dp(4), 1));
+        TextView q = text(header, "?", 15, ACCENT, MED);
+        q.setGravity(Gravity.CENTER);
+        q.setBackground(shape(SURFACE, 18, LINE));
+        q.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+        q.setContentDescription(t("card_guide"));
+        q.setOnClickListener(v -> show(GUIDE));
 
-        // Status bar
+        // Status
         boolean on = KeepAlive.readerEnabled(this);
-        LinearLayout st = hrow(content);
-        st.setPadding(dp(14), dp(12), dp(14), dp(12));
-        st.setBackground(shape(on ? 0x1A2BD4A4 : 0x1AF87171, 14, on ? 0x472BD4A4 : 0x47F87171));
-        ((LinearLayout.LayoutParams) st.getLayoutParams()).topMargin = dp(14);
+        LinearLayout st = card(content, SURFACE, LINE);
+        st.setOrientation(LinearLayout.HORIZONTAL);
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        st.setPadding(dp(16), dp(10), dp(8), dp(10));
         View dot = new View(this);
-        dot.setBackground(shape(on ? MINT : ROSE, 4, 0));
-        st.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
-        TextView s1 = text(st, t(on ? "reader_on" : "reader_off"), 14, TXT, MED);
-        s1.setPadding(dp(10), 0, 0, 0);
-        s1.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (on) text(st, t("uber_ready"), 13, SUB, REG);
-        else st.setOnClickListener(v -> navigate(SETUP));
+        dot.setBackground(shape(on ? MINT : ROSE, 5, 0));
+        st.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+        LinearLayout sc = new LinearLayout(this);
+        sc.setOrientation(LinearLayout.VERTICAL);
+        sc.setPadding(dp(12), 0, dp(4), 0);
+        st.addView(sc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(sc, t(on ? "reader_on" : "reader_off"), 15, TXT, MED);
+        text(sc, t(on ? "status_on_sub" : "status_off_sub"), 13, SUB, REG).setPadding(0, dp(2), 0, 0);
+        helpButton(st, "status");
+        if (!on) st.setOnClickListener(v -> navigate(SETUP));
 
-        // Today
-        LinearLayout today = card(content, SURFACE, LINE);
-        LinearLayout th = hrow(today);
-        TextView tl = caps(th, t("today"));
-        tl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        int[] c = store.todayCounts();
-        text(th, c[0] + " " + t("offers"), 12, SUB, REG);
-        if (c[0] == 0) {
-            text(today, t("no_offers"), 20, SUB, LIGHT).setPadding(0, dp(8), 0, dp(2));
-        } else {
-            double[] r = store.todayRates();
-            LinearLayout big = hrow(today);
+        // Today: earnings vs daily goal, real ₡/h, offer counts, best trip
+        List<Days.Day> week = store.days(7);
+        Days.Day today = week.get(week.size() - 1);
+        if (moduleShown("today")) {
+            LinearLayout m = module(t("today"), "today");
+            double earned = store.todayEarned();
+            double goal = Math.max(1, draft.dailyGoal);
+            LinearLayout big = hrow(m);
             big.setGravity(Gravity.BOTTOM);
-            big.setPadding(0, dp(4), 0, 0);
-            text(big, Text.crc(r[0]), 44, r[0] >= draft.targetPerHour ? MINT : TXT, LIGHT);
-            TextView ph = text(big, "  " + t("per_hour_today"), 15, SUB, REG);
-            ph.setPadding(0, 0, 0, dp(10));
+            text(big, Text.crc(earned), 40, earned >= goal ? MINT : TXT, LIGHT);
+            TextView of = text(big, "  " + t("of_goal", Text.crc(goal)), 14, SUB, REG);
+            of.setPadding(0, 0, 0, dp(9));
+            View bar = progress(m, (float) Math.min(1, earned / goal), earned >= goal ? MINT : ACCENT);
+            ((LinearLayout.LayoutParams) bar.getLayoutParams()).topMargin = dp(10);
+            ((LinearLayout.LayoutParams) bar.getLayoutParams()).rightMargin = dp(8);
+            LinearLayout line = hrow(m);
+            line.setPadding(0, dp(2), 0, 0);
+            TextView left = text(line, earned >= goal ? t("goal_done") : t("goal_left", Text.crc(goal - earned)), 13, earned >= goal ? MINT : SUB, REG);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            double real = today.realPerHour();
+            text(line, real >= 0 ? t("real_hour", Text.crc(real)) : t("real_hour_none"), 13,
+                    real < 0 ? SUB : real >= draft.targetPerHour ? MINT : TXT, MED);
+            helpButton(line, "real");
+            int[] c = store.todayCounts();
+            if (c[0] > 0) {
+                LinearLayout stats = new LinearLayout(this);
+                LinearLayout.LayoutParams spp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                spp.topMargin = dp(8);
+                spp.rightMargin = dp(8);
+                m.addView(stats, spp);
+                stat(stats, MINT, c[1], t("good_n"), true);
+                stat(stats, AMBER, c[2], t("marginal_n"), true);
+                stat(stats, ROSE, c[3], t("bad_n"), true);
+                stat(stats, 0xFFB3261E, c[4], t("risk_n"), false);
+            } else {
+                text(m, t("no_offers"), 14, SUB, REG).setPadding(0, dp(8), 0, 0);
+            }
+            Store.Best best = store.bestTrip(store.startOfTodayPublic());
+            if (best != null) {
+                LinearLayout br = hrow(m);
+                br.setPadding(0, dp(6), 0, 0);
+                icon(br, R.drawable.ic_star, 0xFFF9F871, 16);
+                TextView bt = text(br, t("best_trip", Text.crc(best.net), route(best)), 13, TXT, REG);
+                bt.setPadding(dp(8), 0, 0, 0);
+                bt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                helpButton(br, "best");
+            }
         }
-        double earned = store.todayEarned();
-        double goal = Math.max(1, draft.dailyGoal);
-        View bar = progress(today, (float) Math.min(1, earned / goal), MINT);
-        ((LinearLayout.LayoutParams) bar.getLayoutParams()).topMargin = dp(10);
-        String goalText = t("goal_progress", Text.crc(earned), Text.crc(goal)) + " · "
-                + (earned >= goal ? t("goal_done") : t("goal_left", Text.crc(goal - earned)));
-        text(today, goalText, 12, earned >= goal ? MINT : SUB, REG).setPadding(0, dp(6), 0, 0);
-        if (c[0] > 0) {
-            LinearLayout stats = new LinearLayout(this);
-            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sp.topMargin = dp(14);
-            today.addView(stats, sp);
-            stat(stats, R.drawable.ic_check_circle, MINT, c[1], t("good_n"), true);
-            stat(stats, R.drawable.ic_minus_circle, AMBER, c[2], t("marginal_n"), true);
-            stat(stats, R.drawable.ic_x_circle, SUB, c[3], t("bad_n"), true);
-            stat(stats, R.drawable.ic_alert, ROSE, c[4], t("risk_n"), false);
-        }
+
+        // Your week: good and bad days by real ₡/h
+        if (moduleShown("week")) weekModule(week);
 
         // Heading home
-        LinearLayout hh = card(content, SURFACE, LINE);
-        LinearLayout hr = hrow(hh);
-        iconBox(hr, R.drawable.ic_house, TXT, SURFACE2, 40, 12);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(14), 0, dp(8), 0);
-        hr.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(col, t("heading_off"), 15, TXT, MED);
-        boolean auto = store.goalReachedToday(draft);
-        text(col, auto ? t("goal_notice") : t("heading_auto"), 12, auto ? MINT : SUB, REG).setPadding(0, dp(2), 0, 0);
-        Switch sw = styledSwitch(store.headingHomeNow() || auto);
-        hr.addView(sw);
-        sw.setOnCheckedChangeListener((b, checked) -> store.setHeadingHomeNow(checked));
-
-        // Tiles
-        String vehSub = draft.isElectric() ? t("tile_vehicle_sub_e", fmt(draft.efficiency))
-                : t("tile_vehicle_sub", t(draft.type), fmt(draft.efficiency));
-        int zc = store.zones().size();
-        LinearLayout r1 = new LinearLayout(this);
-        content.addView(r1);
-        tile(r1, R.drawable.ic_car, t("tile_vehicle"), vehSub, true, v -> navigate(VEHICLE));
-        tile(r1, R.drawable.ic_pin, t("tile_zones"), zc > 0 ? t("tile_zones_sub", zc) : t("no_zones"), false, v -> navigate(ZONES));
-        LinearLayout r2 = new LinearLayout(this);
-        content.addView(r2);
-        tile(r2, R.drawable.ic_sliders, t("tile_rules"), draft.avoidCash ? t("tile_rules_sub_cash") : t("tile_rules_sub"), true, v -> navigate(RULES));
-        tile(r2, R.drawable.ic_clock, t("tile_history"), t("tile_history_sub"), false, v -> navigate(HISTORY));
+        if (moduleShown("heading")) {
+            LinearLayout hh = card(content, SURFACE, LINE);
+            hh.setPadding(dp(16), dp(6), dp(16), dp(6));
+            boolean auto = store.goalReachedToday(draft);
+            Switch sw = switchRow(hh, R.drawable.ic_house, ACCENT, t("heading_off"), auto ? t("goal_notice") : t("heading_auto"),
+                    store.headingHomeNow() || auto, "heading");
+            sw.setOnCheckedChangeListener((b, checked) -> store.setHeadingHomeNow(checked));
+        }
 
         // Where it pays best
-        LinearLayout mr = hrow(content);
-        mr.setPadding(dp(14), dp(14), dp(14), dp(14));
-        mr.setBackground(shape(SURFACE, 14, LINE));
-        ((LinearLayout.LayoutParams) mr.getLayoutParams()).topMargin = dp(12);
-        icon(mr, R.drawable.ic_pin, 0xFFF59E0B, 20);
-        LinearLayout mc = new LinearLayout(this);
-        mc.setOrientation(LinearLayout.VERTICAL);
-        mc.setPadding(dp(10), 0, 0, 0);
-        mr.addView(mc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(mc, t("map_title"), 15, TXT, MED);
-        text(mc, t("map_sub"), 12, SUB, REG);
-        icon(mr, R.drawable.ic_chevron, SUB, 16);
-        mr.setOnClickListener(v -> navigate(MAP));
+        if (moduleShown("map")) {
+            LinearLayout m = module(t("map_title"), "map");
+            List<Areas.Row> rows = store.areaRows();
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            int period = Areas.period(hour);
+            double top = Market.topPerKm(store.marketHistory(), hour);
+            List<Areas.Area> areas = Areas.aggregate(rows, period, top);
+            if (!areas.isEmpty() && areas.get(0).ranked()) {
+                Areas.Area a = areas.get(0);
+                LinearLayout ar = hrow(m);
+                ar.setPadding(0, dp(4), dp(8), 0);
+                if (Areas.tier(a, top, Areas.typicalPerKm(rows, period)) == 3) {
+                    topPill(ar);
+                    ar.addView(new View(this), new LinearLayout.LayoutParams(dp(8), 1));
+                }
+                TextView at = text(ar, t("map_best_now", a.key, Text.crc(a.perKm())), 14, TXT, MED);
+                at.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            } else {
+                text(m, t("map_sub"), 13, SUB, REG);
+            }
+            TextView open = text(m, t("map_open") + " →", 14, ACCENT, MED);
+            open.setPadding(0, dp(12), 0, 0);
+            open.setOnClickListener(v -> navigate(MAP));
+        }
 
-        // Stay on
-        boolean ok = keepAliveOk();
-        LinearLayout ka = hrow(content);
-        ka.setPadding(dp(14), dp(12), dp(14), dp(12));
-        ka.setBackground(shape(0x00000000, 14, LINE));
-        ((LinearLayout.LayoutParams) ka.getLayoutParams()).topMargin = dp(12);
-        icon(ka, R.drawable.ic_shield, ok ? MINT : AMBER, 20);
-        TextView kt = text(ka, t("keep_alive"), 14, TXT, REG);
-        kt.setPadding(dp(10), 0, 0, 0);
-        kt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(ka, ok ? t("all_ready") : t("needs_attention"), 13, ok ? MINT : AMBER, MED);
-        ka.setOnClickListener(v -> navigate(SETUP));
+        // Your settings, as questions
+        caps(content, t("your_settings")).setPadding(dp(4), dp(22), 0, 0);
+        String vehSub = draft.isElectric() ? t("tile_vehicle_sub_e", fmt(draft.efficiency))
+                : t("tile_vehicle_sub", t(draft.type), fmt(draft.efficiency));
+        LinearLayout r1 = new LinearLayout(this);
+        content.addView(r1);
+        tile(r1, draft.isElectric() ? R.drawable.ic_bolt : R.drawable.ic_car, t("q_vehicle"), vehSub, true, v -> navigate(VEHICLE));
+        tile(r1, R.drawable.ic_star, t("q_earn"), Text.crc(draft.targetPerHour) + "/h · " + Text.crc(draft.dailyGoal), false, v -> navigate(EARN));
+        LinearLayout r2 = new LinearLayout(this);
+        content.addView(r2);
+        int zc = store.zones().size();
+        tile(r2, R.drawable.ic_shield, t("q_avoid"), (draft.avoidCash ? t("avoid_cash") : "—") + " · " + zc + " " + t("tile_zones").toLowerCase(Locale.ROOT),
+                true, v -> navigate(AVOID));
+        String homeSub = draft.homeTerms.isEmpty() ? "—" : draft.homeTerms.split(",")[0].trim();
+        tile(r2, R.drawable.ic_pin, t("q_home"), homeSub, false, v -> navigate(HOME_AREA));
 
-        TextView test = text(content, t("test"), 14, SUB, REG);
-        test.setGravity(Gravity.CENTER);
-        test.setPadding(0, dp(18), 0, dp(8));
-        test.setOnClickListener(v -> testSample());
-        TextView ver = text(content, "Copiloto CR · v" + versionName(), 12, MUTED, REG);
-        ver.setGravity(Gravity.CENTER);
-        ver.setPadding(0, dp(4), 0, 0);
+        linkRow(R.drawable.ic_info, t("card_guide"), null, v -> show(GUIDE));
+        if (moduleShown("keep")) {
+            boolean ok = keepAliveOk();
+            LinearLayout ka = linkRow(R.drawable.ic_shield, t("keep_alive"), ok ? t("all_ready") : t("needs_attention"), v -> navigate(SETUP));
+            ((ImageView) ka.getChildAt(0)).setImageTintList(ColorStateList.valueOf(ok ? MINT : AMBER));
+        }
+        linkRow(R.drawable.ic_voice, t("more"), null, v -> navigate(MORE));
+        linkRow(R.drawable.ic_clock, t("tile_history"), null, v -> navigate(HISTORY));
+
+        LinearLayout foot = hrow(content);
+        foot.setPadding(dp(4), dp(18), dp(4), 0);
+        TextView eh = text(foot, t("edit_home"), 14, ACCENT, MED);
+        eh.setMinHeight(dp(44));
+        eh.setGravity(Gravity.CENTER_VERTICAL);
+        eh.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        eh.setOnClickListener(v -> editHome());
+        text(foot, "Copiloto CR · v" + versionName(), 12, MUTED, REG);
+    }
+
+    private static String pretty(String area) {
+        if (area == null || area.isEmpty()) return "—";
+        String first = area.split(" - ")[0].toLowerCase(Locale.ROOT);
+        StringBuilder b = new StringBuilder();
+        for (String w : first.split(" ")) if (!w.isEmpty()) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        return b.toString();
+    }
+
+    private static String route(Store.Best b) { return pretty(b.from) + " → " + pretty(b.to); }
+
+    /** Seven bars, one per day, height by real ₡/h, colour by grade against the hourly goal. */
+    private void weekModule(List<Days.Day> week) {
+        LinearLayout m = module(t("week"), "week");
+        double max = draft.targetPerHour * 1.3;
+        boolean any = false;
+        for (Days.Day d : week) { max = Math.max(max, d.realPerHour()); any |= d.hasData(); }
+        Locale loc = new Locale(store.lang());
+        SimpleDateFormat letter = new SimpleDateFormat("EEEEE", loc);
+        LinearLayout bars = new LinearLayout(this);
+        bars.setGravity(Gravity.BOTTOM);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96));
+        bp.rightMargin = dp(8);
+        bp.topMargin = dp(4);
+        m.addView(bars, bp);
+        for (int i = 0; i < week.size(); i++) {
+            Days.Day d = week.get(i);
+            int g = Days.grade(d, draft.targetPerHour);
+            int color = g == Days.GOOD ? MINT : g == Days.OK ? AMBER : g == Days.BAD ? ROSE : LINE2;
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            bars.addView(col, cp);
+            View b = new View(this);
+            b.setBackground(shape(color, 5, 0));
+            int h = g == Days.NO_DATA ? dp(6) : Math.max(dp(8), (int) (dp(70) * d.realPerHour() / max));
+            col.addView(b, new LinearLayout.LayoutParams(dp(22), h));
+            boolean isToday = i == week.size() - 1;
+            TextView l = text(col, letter.format(new Date(d.start)).toUpperCase(loc), 11, isToday ? ACCENT : SUB, isToday ? MED : REG);
+            l.setPadding(0, dp(4), 0, 0);
+        }
+        if (!any) {
+            note(m, t("week_empty")).setPadding(0, dp(8), dp(8), 0);
+            return;
+        }
+        Days.Day bestDay = null;
+        double sumNet = 0, sumMin = 0;
+        for (Days.Day d : week) {
+            if (!d.hasData()) continue;
+            sumNet += d.net();
+            sumMin += d.onlineMin;
+            if (bestDay == null || d.realPerHour() > bestDay.realPerHour()) bestDay = d;
+        }
+        SimpleDateFormat dayName = new SimpleDateFormat("EEEE", loc);
+        TextView l1 = text(m, t("week_best_day", dayName.format(new Date(bestDay.start)), Text.crc(bestDay.realPerHour())), 13, TXT, REG);
+        l1.setPadding(0, dp(10), 0, 0);
+        text(m, t("week_avg", Text.crc(sumNet / (sumMin / 60.0))), 13, SUB, REG).setPadding(0, dp(2), 0, 0);
+        Store.Best best = store.bestTrip(week.get(0).start);
+        if (best != null) text(m, t("best_trip_week", Text.crc(best.net), route(best)), 13, SUB, REG).setPadding(0, dp(2), dp(8), 0);
     }
 
     private View progress(ViewGroup parent, float f, int color) {
         LinearLayout track = new LinearLayout(this);
-        track.setBackground(shape(LINE, 3, 0));
+        track.setBackground(shape(0xFF1A3050, 4, 0));
         View fill = new View(this);
-        fill.setBackground(shape(color, 3, 0));
+        fill.setBackground(shape(color, 4, 0));
         float ff = Math.max(0.02f, Math.min(1f, f));
-        track.addView(fill, new LinearLayout.LayoutParams(0, dp(6), ff));
-        track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(6), 1f - ff));
-        parent.addView(track, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)));
+        track.addView(fill, new LinearLayout.LayoutParams(0, dp(8), ff));
+        track.addView(new View(this), new LinearLayout.LayoutParams(0, dp(8), 1f - ff));
+        parent.addView(track, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
         return track;
     }
 
-    private void stat(LinearLayout parent, int res, int color, int n, String label, boolean gapRight) {
+    private void stat(LinearLayout parent, int color, int n, String label, boolean gapRight) {
         LinearLayout s = new LinearLayout(this);
         s.setOrientation(LinearLayout.VERTICAL);
         s.setGravity(Gravity.CENTER_HORIZONTAL);
         s.setPadding(0, dp(10), 0, dp(10));
         s.setBackground(shape(SURFACE2, 12, 0));
-        icon(s, res, color, 20);
-        text(s, String.valueOf(n), 18, TXT, MED).setPadding(0, dp(4), 0, 0);
-        text(s, label, 11, SUB, REG);
+        text(s, String.valueOf(n), 20, TXT, MED);
+        LinearLayout lr = hrow(s);
+        lr.setPadding(0, dp(2), 0, 0);
+        View d = new View(this);
+        d.setBackground(shape(color, 4, 0));
+        lr.addView(d, new LinearLayout.LayoutParams(dp(7), dp(7)));
+        TextView lt = text(lr, label, 11, SUB, REG);
+        lt.setPadding(dp(5), 0, 0, 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         if (gapRight) lp.rightMargin = dp(8);
         parent.addView(s, lp);
@@ -532,9 +808,10 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(dp(14), dp(14), dp(14), dp(14));
         t.setBackground(shape(SURFACE, 18, LINE));
-        icon(t, res, MINT, 26);
+        icon(t, res, ACCENT, 24);
         TextView tt = text(t, title, 15, TXT, MED);
         tt.setPadding(0, dp(10), 0, 0);
+        tt.setMinLines(2);
         TextView st = text(t, sub, 12, SUB, REG);
         st.setPadding(0, dp(2), 0, 0);
         st.setMaxLines(1);
@@ -580,7 +857,7 @@ public class MainActivity extends Activity {
         content.addView(segs, sp);
         for (int i = 0; i < 4; i++) {
             View s = new View(this);
-            s.setBackground(shape(i < doneCount ? MINT : LINE, 2, 0));
+            s.setBackground(shape(i < doneCount ? ACCENT : LINE, 2, 0));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(4), 1);
             if (i > 0) lp.leftMargin = dp(6);
             segs.addView(s, lp);
@@ -601,20 +878,20 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
                 v -> KeepAlive.askBattery(this),
                 v -> navigate(VEHICLE),
-                v -> navigate(RULES)};
+                v -> navigate(HOME_AREA)};
         for (int i = 0; i < 4; i++) {
             if (i > 0) divider(list, 70);
             LinearLayout r = hrow(list);
             r.setPadding(dp(16), dp(14), dp(16), dp(14));
-            if (i == current) r.setBackgroundColor(0x0F2BD4A4);
+            if (i == current) r.setBackgroundColor(0x0FDCD0FF);
             LinearLayout circle = new LinearLayout(this);
             circle.setGravity(Gravity.CENTER);
             if (done[i]) {
                 circle.setBackground(shape(0x242BD4A4, 20, 0));
                 icon(circle, R.drawable.ic_check, MINT, 20);
             } else if (i == current) {
-                circle.setBackground(shape(MINT, 20, 0));
-                icon(circle, icons[i], ON_MINT, 20);
+                circle.setBackground(shape(ACCENT, 20, 0));
+                icon(circle, icons[i], ON_ACCENT, 20);
             } else {
                 circle.setBackground(shape(0x00000000, 20, 0xFF3A3F47));
                 icon(circle, icons[i], SUB, 20);
@@ -626,7 +903,7 @@ public class MainActivity extends Activity {
             r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             text(col, titles[i] + (i == 3 ? "  · " + t("optional") : ""), 15, TXT, MED);
             text(col, done[i] ? t("ready") : subs[i], 13, done[i] ? MINT : SUB, REG).setPadding(0, dp(2), 0, 0);
-            if (!done[i]) icon(r, R.drawable.ic_chevron, i == current ? MINT : MUTED, 20);
+            if (!done[i]) icon(r, R.drawable.ic_chevron, i == current ? ACCENT : MUTED, 20);
             r.setOnClickListener(actions[i]);
         }
 
@@ -679,7 +956,7 @@ public class MainActivity extends Activity {
             cmd.setPadding(dp(12), dp(10), dp(12), dp(10));
             cmd.setBackground(shape(FIELD, 10, 0));
             cmd.setTextIsSelectable(true);
-            TextView copy = text(hl, t("copy"), 14, MINT, MED);
+            TextView copy = text(hl, t("copy"), 14, ACCENT, MED);
             copy.setPadding(0, dp(10), 0, 0);
             copy.setOnClickListener(v -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -717,7 +994,7 @@ public class MainActivity extends Activity {
             store.saveProfile(p);
             draft = p;
         });
-        TextView exp = text(lm, t("export_log"), 14, MINT, MED);
+        TextView exp = text(lm, t("export_log"), 14, ACCENT, MED);
         exp.setPadding(0, dp(12), 0, 0);
         exp.setOnClickListener(v -> exportLog());
         text(lm, store.learningLog().length() / 1024 + " KB", 12, SUB, REG).setPadding(0, dp(4), 0, 0);
@@ -725,7 +1002,7 @@ public class MainActivity extends Activity {
 
     // ===================== VEHICLE =====================
     private void vehicle() {
-        backHeader(t("tile_vehicle"), t("vehicle_q"));
+        backHeader(t("q_vehicle"), t("q_vehicle_sub"));
         int[] icons = {R.drawable.ic_bolt, R.drawable.ic_fuel, R.drawable.ic_drop, R.drawable.ic_leaf, R.drawable.ic_moto};
         LinearLayout row = null;
         for (int i = 0; i < Profile.TYPES.length; i++) {
@@ -741,11 +1018,11 @@ public class MainActivity extends Activity {
             b.setOrientation(LinearLayout.VERTICAL);
             b.setGravity(Gravity.CENTER);
             b.setPadding(dp(4), dp(14), dp(4), dp(14));
-            GradientDrawable g = shape(sel ? 0x1A2BD4A4 : SURFACE, 16, 0);
-            g.setStroke(dp(sel ? 1.5f : 1), sel ? MINT : LINE);
+            GradientDrawable g = shape(sel ? ACCENT_SOFT : SURFACE, 16, 0);
+            g.setStroke(dp(sel ? 1.5f : 1), sel ? ACCENT : LINE);
             b.setBackground(g);
-            icon(b, icons[i], sel ? MINT : 0xFFB4BAC2, 26);
-            text(b, t(type), 13, sel ? TXT : 0xFFB4BAC2, MED).setPadding(0, dp(8), 0, 0);
+            icon(b, icons[i], sel ? ACCENT : SUB, 26);
+            text(b, t(type), 13, sel ? TXT : SUB, MED).setPadding(0, dp(8), 0, 0);
             b.setOnClickListener(v -> changeType(type));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             if (i % 3 != 0) lp.leftMargin = dp(8);
@@ -757,48 +1034,16 @@ public class MainActivity extends Activity {
 
         boolean ev = draft.isElectric();
         LinearLayout a = card(content, SURFACE, LINE);
-        a.setPadding(dp(16), dp(4), dp(16), dp(4));
-        EditText eff = unitRow(a, t("efficiency"), fmt(draft.efficiency), ev ? "km/kWh" : "km/l", false);
-        EditText price = unitRow(a, t("energy_price"), fmt(draft.energyPrice), ev ? "₡/kWh" : "₡/l", true);
-        EditText maint = unitRow(a, t("maintenance"), fmt(draft.maintPerKm), "₡/km", true);
-
-        // Hourly goal with a slider
-        LinearLayout g = card(content, SURFACE, LINE);
-        LinearLayout gh = hrow(g);
-        TextView gl = text(gh, t("goal_hour"), 15, TXT, REG);
-        gl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView gv = text(gh, Text.crc(draft.targetPerHour), 22, TXT, MED);
-        SeekBar sb = new SeekBar(this);
-        sb.setMax(70); // 3.000 .. 10.000 in steps of 100
-        sb.setProgress((int) Math.round((Math.max(3000, Math.min(10000, draft.targetPerHour)) - 3000) / 100));
-        sb.setProgressTintList(ColorStateList.valueOf(MINT));
-        sb.setThumbTintList(ColorStateList.valueOf(TXT));
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                draft.targetPerHour = 3000 + p * 100;
-                gv.setText(Text.crc(draft.targetPerHour));
-            }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
-        });
-        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
-        sbp.topMargin = dp(6);
-        g.addView(sb, sbp);
-        LinearLayout gr = hrow(g);
-        TextView g1 = text(gr, "₡3.000", 12, SUB, REG);
-        g1.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView g2 = text(gr, t("usd_hint"), 12, SUB, REG);
-        g2.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2));
-        g2.setGravity(Gravity.CENTER);
-        TextView g3 = text(gr, "₡10.000", 12, SUB, REG);
-        g3.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        g3.setGravity(Gravity.END);
+        a.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText eff = unitRowH(a, t("efficiency"), fmt(draft.efficiency), ev ? "km/kWh" : "km/l", false, "eff");
+        EditText price = unitRowH(a, t("energy_price"), fmt(draft.energyPrice), ev ? "₡/kWh" : "₡/l", true, "price");
+        EditText maint = unitRowH(a, t("maintenance"), fmt(draft.maintPerKm), "₡/km", true, "maint");
 
         LinearLayout extra = card(content, SURFACE, LINE);
-        extra.setPadding(dp(16), dp(4), dp(16), dp(4));
-        EditText fixed = unitRow(extra, t("fixed").split(",")[0], fmt(draft.fixedPerHour), "₡/h", false);
-        EditText fee = unitRow(extra, t("fee").split("\\(")[0].trim(), fmt(draft.feePercent), "%", true);
-        text(content, t("estimates"), 12, SUB, REG).setPadding(dp(4), dp(10), 0, 0);
+        extra.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText fixed = unitRowH(extra, t("fixed_s"), fmt(draft.fixedPerHour), "₡/h", false, "fixed");
+        EditText fee = unitRowH(extra, t("fee_s"), fmt(draft.feePercent), "%", true, "fee");
+        note(content, t("estimates")).setPadding(dp(4), dp(10), 0, 0);
 
         primary(content, t("save"), v -> {
             draft.efficiency = val(eff, draft.efficiency);
@@ -821,100 +1066,303 @@ public class MainActivity extends Activity {
         show(VEHICLE);
     }
 
-    // ===================== RULES =====================
-    private void rules() {
-        backHeader(t("tile_rules"), null);
+    // ===================== ¿CUÁNTO QUIERES GANAR? =====================
+    private void earn() {
+        backHeader(t("q_earn"), t("q_earn_sub"));
 
-        caps(content, t("goals")).setPadding(0, dp(22), 0, 0);
-        LinearLayout goals = card(content, SURFACE, LINE);
-        goals.setPadding(dp(16), dp(4), dp(16), dp(4));
-        EditText daily = unitRow(goals, t("daily_goal").replace(", ₡", ""), fmt(draft.dailyGoal), "₡", false);
-        EditText hourly = unitRow(goals, t("goal_hour"), fmt(draft.targetPerHour), "₡/h", false);
-        EditText chunk = unitRow(goals, t("chunk"), fmt(Math.round(draft.chunkFraction * 100)), "%", true);
-        text(content, t("chunk_hint"), 12, SUB, REG).setPadding(dp(4), dp(8), dp(4), 0);
-        // What the driver's own offers say about the hourly goal
-        try {
-            Market.GoalAdvice adv = Market.advice(store.recentNetPerHour(), draft.targetPerHour);
-            if (adv != null) {
-                TextView at = text(content, t("advice", adv.offers, adv.pctReaching, Text.crc(adv.median)), 13, TXT, REG);
-                at.setPadding(dp(4), dp(10), dp(4), 0);
-                at.setLineSpacing(0, 1.25f);
-                if (adv.suggested > 0) text(content, t("advice_suggest", Text.crc(adv.suggested)), 13, AMBER, REG).setPadding(dp(4), dp(4), dp(4), 0);
+        // Hourly goal (slider)
+        LinearLayout g = card(content, SURFACE, LINE);
+        g.setPadding(dp(16), dp(6), dp(8), dp(14));
+        LinearLayout gh = hrow(g);
+        TextView gl = text(gh, t("goal_hour"), 15, TXT, MED);
+        helpButton(gh, "hour");
+        gl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView gv = text(gh, Text.crc(draft.targetPerHour), 24, TXT, LIGHT);
+        gv.setPadding(0, 0, dp(8), 0);
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(70); // 3.000 .. 10.000 in steps of 100
+        sb.setProgress((int) Math.round((Math.max(3000, Math.min(10000, draft.targetPerHour)) - 3000) / 100));
+        sb.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        sb.setThumbTintList(ColorStateList.valueOf(TXT));
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        sbp.rightMargin = dp(8);
+        g.addView(sb, sbp);
+        TextView practice = note(g, t("earn_practice", Text.crc(draft.targetPerHour / 2)));
+
+        // Daily goal
+        LinearLayout d = card(content, SURFACE, LINE);
+        d.setPadding(dp(16), dp(6), dp(8), dp(12));
+        EditText daily = unitRowH(d, t("daily_goal").split(",")[0].replace("Meta diaria", "Meta del día"), fmt(draft.dailyGoal), "₡", false, "day");
+        note(d, t("day_goal_line"));
+
+        // Big trip
+        LinearLayout b = card(content, SURFACE, LINE);
+        b.setPadding(dp(16), dp(6), dp(8), dp(12));
+        EditText chunk = unitRowH(b, t("chunk"), fmt(Math.round(draft.chunkFraction * 100)), "%", false, "big");
+        TextView bigLine = note(b, t("big_line", Text.crc(draft.dailyGoal), Text.crc(draft.dailyGoal * draft.chunkFraction)));
+
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                draft.targetPerHour = 3000 + p * 100;
+                gv.setText(Text.crc(draft.targetPerHour));
+                practice.setText(t("earn_practice", Text.crc(draft.targetPerHour / 2)));
             }
-            java.util.List<double[]> hist = store.marketHistory();
-            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-            String bar = Text.crc(Market.topPerKm(hist, hour));
-            TextView th = text(content, Market.learned(hist) ? t("top_hint_learned", bar) : t("top_hint_research", bar), 12, 0xFFF59E0B, REG);
-            th.setPadding(dp(4), dp(8), dp(4), 0);
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        android.text.TextWatcher live = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b2, int c2) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b2, int c2) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                double dg = val(daily, draft.dailyGoal), f = Math.max(0.02, Math.min(0.5, val(chunk, 10) / 100.0));
+                bigLine.setText(t("big_line", Text.crc(dg), Text.crc(dg * f)));
+            }
+        };
+        daily.addTextChangedListener(live);
+        chunk.addTextChangedListener(live);
+
+        // What the driver's own offers say
+        LinearLayout adv = card(content, 0x14DCD0FF, 0x59DCD0FF);
+        LinearLayout ah = hrow(adv);
+        icon(ah, R.drawable.ic_clock, ACCENT, 16);
+        TextView at = text(ah, t("your_offers_say"), 11, ACCENT, MED);
+        at.setLetterSpacing(0.12f);
+        at.setPadding(dp(8), 0, 0, 0);
+        try {
+            Market.GoalAdvice a = Market.advice(store.recentNetPerHour(), draft.targetPerHour);
+            if (a != null) {
+                TextView t1 = text(adv, t("advice", a.offers, a.pctReaching, Text.crc(a.median)), 14, TXT, REG);
+                t1.setLineSpacing(0, 1.3f);
+                t1.setPadding(0, dp(8), 0, 0);
+                if (a.suggested > 0) note(adv, t("advice_suggest", Text.crc(a.suggested))).setTextColor(AMBER);
+            } else {
+                note(adv, t("advice_wait")).setPadding(0, dp(8), 0, 0);
+            }
         } catch (Exception ignored) {}
 
-        caps(content, t("heading_off")).setPadding(0, dp(22), 0, 0);
-        LinearLayout home = card(content, SURFACE, LINE);
-        home.setPadding(dp(16), dp(2), dp(16), dp(16));
-        EditText homeTerms = field(home, t("home_place"), draft.homeTerms, CAPS);
-        homeTerms.setHint(t("home_example").replace("Ej: ", "").replace("E.g. ", "").replace("Ex: ", ""));
-        EditText after = field(home, t("home_after"), draft.headingHomeAfter >= 0 ? String.valueOf(draft.headingHomeAfter) : "", NUM);
-
-        caps(content, t("safety")).setPadding(0, dp(22), 0, 0);
-        LinearLayout safety = card(content, SURFACE, LINE);
-        safety.setPadding(dp(16), dp(4), dp(16), dp(4));
-        LinearLayout cr = hrow(safety);
-        cr.setPadding(0, dp(12), 0, dp(12));
-        iconBox(cr, R.drawable.ic_cash_off, ROSE, 0x1FF87171, 40, 12);
-        LinearLayout cc = new LinearLayout(this);
-        cc.setOrientation(LinearLayout.VERTICAL);
-        cc.setPadding(dp(14), 0, dp(8), 0);
-        cr.addView(cc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(cc, t("avoid_cash"), 15, TXT, MED);
-        text(cc, t("avoid_cash_hint"), 12, SUB, REG);
-        Switch cash = styledSwitch(draft.avoidCash);
-        cr.addView(cash);
-        cash.setOnCheckedChangeListener((b, checked) -> draft.avoidCash = checked);
-        EditText minTrips = unitRow(safety, t("min_trips"), String.valueOf(draft.minRiderTrips), t("trips"), true);
-        EditText minRating = unitRow(safety, t("min_rating"), fmt(draft.minRating), "★", true);
-
-        caps(content, t("limits")).setPadding(0, dp(22), 0, 0);
-        LinearLayout lim = card(content, SURFACE, LINE);
-        lim.setPadding(dp(16), dp(4), dp(16), dp(4));
-        EditText maxPickup = unitRow(lim, t("max_pickup").split("\\(")[0].trim(), fmt(draft.maxPickupKm), "km", false);
-        EditText maxTrip = unitRow(lim, t("max_trip").split("\\(")[0].trim(), fmt(draft.maxTripKm), "km", true);
-        text(content, "0 = —", 12, SUB, REG).setPadding(dp(4), dp(8), 0, 0);
-
-        caps(content, t("display")).setPadding(0, dp(22), 0, 0);
-        LinearLayout disp = card(content, SURFACE, LINE);
-        disp.setPadding(dp(16), dp(4), dp(16), dp(4));
-        LinearLayout br = hrow(disp);
-        br.setPadding(0, dp(12), 0, dp(12));
-        iconBox(br, R.drawable.ic_shield, MINT, 0x1F2BD4A4, 40, 12);
-        LinearLayout bc = new LinearLayout(this);
-        bc.setOrientation(LinearLayout.VERTICAL);
-        bc.setPadding(dp(14), 0, dp(8), 0);
-        br.addView(bc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(bc, t("bubble"), 15, TXT, MED);
-        text(bc, t("bubble_hint"), 12, SUB, REG);
-        Switch bub = styledSwitch(draft.showBubble);
-        br.addView(bub);
-        bub.setOnCheckedChangeListener((b, checked) -> draft.showBubble = checked);
-
-        caps(content, t("voice")).setPadding(0, dp(22), 0, 0);
-        segmented(content, new String[]{t("voice_off"), t("voice_warn"), t("voice_all")},
-                Math.max(0, Math.min(2, draft.voiceMode)), i -> draft.voiceMode = i);
+        // What TOP means today
+        LinearLayout tp = card(content, SURFACE, LINE);
+        tp.setOrientation(LinearLayout.HORIZONTAL);
+        tp.setGravity(Gravity.CENTER_VERTICAL);
+        tp.setPadding(dp(16), dp(8), dp(8), dp(8));
+        topPill(tp);
+        try {
+            List<double[]> hist = store.marketHistory();
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            String bar = Text.crc(Market.topPerKm(hist, hour));
+            TextView th = text(tp, Market.learned(hist) ? t("top_hint_learned", bar) : t("top_hint_research", bar), 13, SUB, REG);
+            th.setPadding(dp(12), 0, 0, 0);
+            th.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        } catch (Exception ignored) {}
+        helpButton(tp, "top");
 
         primary(content, t("save"), v -> {
             draft.dailyGoal = Math.max(0, val(daily, 30000));
-            draft.targetPerHour = Math.max(1, val(hourly, 5000));
             draft.chunkFraction = Math.max(0.02, Math.min(0.5, val(chunk, 10) / 100.0));
-            draft.homeTerms = homeTerms.getText().toString().trim();
-            int a = (int) val(after, -1);
-            draft.headingHomeAfter = a >= 0 && a <= 23 ? a : -1;
-            draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
-            draft.maxTripKm = Math.max(0, val(maxTrip, 0));
-            draft.minRiderTrips = (int) Math.max(0, val(minTrips, 10));
-            draft.minRating = val(minRating, 4.7);
             store.saveProfile(draft);
             toast(t("saved"));
             show(HOME);
         });
+    }
+
+    // ===================== ¿QUÉ EVITAR? =====================
+    private void avoid() {
+        backHeader(t("q_avoid"), t("q_avoid_sub"));
+        LinearLayout c = card(content, SURFACE, LINE);
+        c.setPadding(dp(16), dp(4), dp(8), dp(4));
+        Switch cash = switchRow(c, R.drawable.ic_cash_off, ROSE, t("avoid_cash"), t("avoid_cash_hint"), draft.avoidCash, "cash");
+        cash.setOnCheckedChangeListener((b, checked) -> draft.avoidCash = checked);
+
+        LinearLayout r = card(content, SURFACE, LINE);
+        r.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText minTrips = unitRowH(r, t("min_trips"), String.valueOf(draft.minRiderTrips), t("trips"), false, "trips");
+        EditText minRating = unitRowH(r, t("min_rating"), fmt(draft.minRating), "★", true, "rating");
+
+        int zc = store.zones().size();
+        LinearLayout z = linkRow(R.drawable.ic_pin, t("zones_row"), zc > 0 ? String.valueOf(zc) : t("no_zones"), v -> {
+            saveAvoid(minTrips, minRating);
+            navigate(ZONES);
+        });
+        helpButton(z, "zones");
+
+        primary(content, t("save"), v -> {
+            saveAvoid(minTrips, minRating);
+            toast(t("saved"));
+            show(HOME);
+        });
+    }
+
+    private void saveAvoid(EditText minTrips, EditText minRating) {
+        draft.minRiderTrips = (int) Math.max(0, val(minTrips, 10));
+        draft.minRating = val(minRating, 4.7);
+        store.saveProfile(draft);
+    }
+
+    // ===================== ¿DÓNDE VIVES? =====================
+    private void homeArea() {
+        backHeader(t("q_home"), t("q_home_sub"));
+        LinearLayout c = card(content, SURFACE, LINE);
+        c.setPadding(dp(16), dp(4), dp(8), dp(14));
+        LinearLayout lh = hrow(c);
+        TextView ll = text(lh, t("home_area_label"), 15, TXT, MED);
+        ll.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        helpButton(lh, "homeplace");
+        EditText homeTerms = input(draft.homeTerms, CAPS);
+        homeTerms.setHint("ALAJUELA - ALAJUELA");
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        hp.rightMargin = dp(8);
+        c.addView(homeTerms, hp);
+
+        LinearLayout a = card(content, SURFACE, LINE);
+        a.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText after = unitRowH(a, t("auto_hour"), draft.headingHomeAfter >= 0 ? String.valueOf(draft.headingHomeAfter) : "", "h", false, "autohour");
+        after.setInputType(NUM);
+        EditText maxPickup = unitRowH(a, t("max_pickup_s"), fmt(draft.maxPickupKm), "km", true, "pickup");
+        EditText maxTrip = unitRowH(a, t("max_trip_s"), fmt(draft.maxTripKm), "km", true, "triplen");
+        note(content, t("no_limit")).setPadding(dp(4), dp(8), 0, 0);
+
+        primary(content, t("save"), v -> {
+            draft.homeTerms = homeTerms.getText().toString().trim();
+            int h = (int) val(after, -1);
+            draft.headingHomeAfter = h >= 0 && h <= 23 && !after.getText().toString().trim().isEmpty() ? h : -1;
+            draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
+            draft.maxTripKm = Math.max(0, val(maxTrip, 0));
+            store.saveProfile(draft);
+            toast(t("saved"));
+            show(HOME);
+        });
+    }
+
+    // ===================== PANTALLA Y VOZ =====================
+    private void more() {
+        backHeader(t("more"), null);
+        LinearLayout c = card(content, SURFACE, LINE);
+        c.setPadding(dp(16), dp(4), dp(8), dp(4));
+        Switch bub = switchRow(c, R.drawable.ic_shield, ACCENT, t("bubble"), null, draft.showBubble, "bubble");
+        bub.setOnCheckedChangeListener((b, checked) -> draft.showBubble = checked);
+
+        LinearLayout vh = hrow(content);
+        vh.setPadding(dp(4), dp(22), 0, 0);
+        TextView vt = caps(vh, t("voice"));
+        vt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        helpButton(vh, "voice");
+        segmented(content, new String[]{t("voice_off"), t("voice_warn"), t("voice_all")},
+                Math.max(0, Math.min(2, draft.voiceMode)), i -> draft.voiceMode = i);
+
+        TextView test = text(content, t("test"), 14, ACCENT, MED);
+        test.setPadding(dp(4), dp(22), 0, dp(4));
+        test.setMinHeight(dp(44));
+        test.setOnClickListener(v -> testSample());
+
+        primary(content, t("save"), v -> {
+            store.saveProfile(draft);
+            toast(t("saved"));
+            show(HOME);
+        });
+    }
+
+    // ===================== CÓMO LEER LA TARJETA =====================
+    private void guide() {
+        backHeader(t("card_guide"), t("card_guide_sub"));
+
+        // Example: a rainbow + TOP card, exactly like the one over Uber
+        LinearLayout frame = new LinearLayout(this);
+        frame.setPadding(dp(2), dp(2), dp(2), dp(2));
+        GradientDrawable rb = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFFF5F6D, 0xFFFFC371, 0xFFF9F871, 0xFF3DDC97, 0xFF38BDF8, 0xFFA78BFA, 0xFFF472B6});
+        rb.setCornerRadius(dp(20));
+        frame.setBackground(rb);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fp.topMargin = dp(16);
+        content.addView(frame, fp);
+        LinearLayout cardv = new LinearLayout(this);
+        cardv.setOrientation(LinearLayout.VERTICAL);
+        cardv.setPadding(dp(16), dp(14), dp(16), dp(14));
+        cardv.setBackground(shape(0xFF0E1013, 18, 0));
+        frame.addView(cardv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout top = hrow(cardv);
+        icon(top, R.drawable.ic_star, 0xFFF9F871, 22);
+        TextView amt = text(top, "₡3.100", 30, TXT, MED);
+        amt.setPadding(dp(10), 0, dp(8), 0);
+        topPill(top);
+        TextView right = text(top, "30 min · 10 km", 13, 0xFF8B93A1, REG);
+        right.setGravity(Gravity.END);
+        right.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        android.widget.FrameLayout barBox = new android.widget.FrameLayout(this);
+        LinearLayout.LayoutParams bbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14));
+        bbp.topMargin = dp(10);
+        cardv.addView(barBox, bbp);
+        View track = new View(this);
+        track.setBackground(shape(0xFF242830, 4, 0));
+        barBox.addView(track, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), Gravity.CENTER_VERTICAL));
+        LinearLayout fillRow = new LinearLayout(this);
+        barBox.addView(fillRow, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), Gravity.CENTER_VERTICAL));
+        View fill = new View(this);
+        GradientDrawable fg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFFFF5F6D, 0xFFFFC371, 0xFFF9F871, 0xFF3DDC97, 0xFF38BDF8, 0xFFA78BFA});
+        fg.setCornerRadius(dp(4));
+        fill.setBackground(fg);
+        fillRow.addView(fill, new LinearLayout.LayoutParams(0, dp(8), 62));
+        fillRow.addView(new View(this), new LinearLayout.LayoutParams(0, dp(8), 38));
+        LinearLayout markRow = new LinearLayout(this);
+        barBox.addView(markRow, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
+        markRow.addView(new View(this), new LinearLayout.LayoutParams(0, dp(14), 1));
+        View mark = new View(this);
+        mark.setBackgroundColor(0xFFEEF1F5);
+        markRow.addView(mark, new LinearLayout.LayoutParams(dp(2), dp(14)));
+        markRow.addView(new View(this), new LinearLayout.LayoutParams(0, dp(14), 1));
+        text(cardv, "4,94 · 1.448 " + t("trips"), 12, 0xFF8B93A1, REG).setPadding(0, dp(10), 0, 0);
+
+        // What each part means
+        LinearLayout ex = card(content, SURFACE, LINE);
+        guideRow(ex, "₡3.100", t("guide_amount"));
+        guideRow(ex, "▏", t("guide_bar"));
+        LinearLayout tr = hrow(ex);
+        tr.setPadding(0, dp(8), 0, dp(8));
+        LinearLayout tl = new LinearLayout(this);
+        tr.addView(tl, new LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT));
+        topPill(tl);
+        TextView tt = text(tr, t("guide_top"), 14, SUB, REG);
+        tt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        guideRow(ex, "30 min", t("guide_time"));
+
+        // Colours
+        caps(content, t("colors")).setPadding(dp(4), dp(22), 0, 0);
+        LinearLayout cl = card(content, SURFACE, LINE);
+        cl.setPadding(dp(16), dp(4), dp(16), dp(4));
+        colorRow(cl, 0, t("c_rainbow"), false);
+        colorRow(cl, MINT, t("c_green"), true);
+        colorRow(cl, AMBER, t("c_amber"), true);
+        colorRow(cl, ROSE, t("c_rose"), true);
+        colorRow(cl, 0xFFB3261E, t("c_red"), true);
+        note(content, t("c_bubble")).setPadding(dp(4), dp(12), dp(4), 0);
+    }
+
+    private void guideRow(ViewGroup parent, String left, String right) {
+        LinearLayout r = hrow(parent);
+        r.setPadding(0, dp(8), 0, dp(8));
+        r.setGravity(Gravity.TOP);
+        TextView l = text(r, left, 15, TXT, MED);
+        l.setLayoutParams(new LinearLayout.LayoutParams(dp(76), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView rt = text(r, right, 14, SUB, REG);
+        rt.setLineSpacing(0, 1.3f);
+        rt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    }
+
+    private void colorRow(ViewGroup parent, int color, String label, boolean divider) {
+        if (divider) divider(parent, 0);
+        LinearLayout r = hrow(parent);
+        r.setPadding(0, dp(12), 0, dp(12));
+        View sw = new View(this);
+        if (color == 0) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xFFFF5F6D, 0xFFF9F871, 0xFF3DDC97, 0xFF38BDF8, 0xFFA78BFA});
+            g.setCornerRadius(dp(5));
+            sw.setBackground(g);
+        } else sw.setBackground(shape(color, 5, 0));
+        r.addView(sw, new LinearLayout.LayoutParams(dp(28), dp(10)));
+        TextView t1 = text(r, label, 14, TXT, REG);
+        t1.setPadding(dp(12), 0, 0, 0);
     }
 
     // ===================== ZONES =====================
@@ -960,7 +1408,7 @@ public class MainActivity extends Activity {
                 chip.setPadding(dp(12), dp(10), dp(12), dp(10));
                 chip.setBackground(shape(SURFACE, 12, LINE));
                 ((LinearLayout.LayoutParams) chip.getLayoutParams()).topMargin = dp(6);
-                icon(chip, R.drawable.ic_plus, MINT, 16);
+                icon(chip, R.drawable.ic_plus, ACCENT, 16);
                 TextView ct = text(chip, place, 13, TXT, MED);
                 ct.setPadding(dp(8), 0, 0, 0);
                 chip.setOnClickListener(v -> pickPrecision(place));

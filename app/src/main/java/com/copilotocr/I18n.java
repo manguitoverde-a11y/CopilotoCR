@@ -14,6 +14,8 @@ public final class I18n {
 
     private static void put(String key, String es, String en, String pt) { M.put(key, new String[]{es, en, pt}); }
 
+    public static boolean has(String key) { return M.containsKey(key); }
+
     /** Translate key; "{0}", "{1}"... are replaced by args. Unknown language falls back to Spanish. */
     public static String t(String lang, String key, Object... args) {
         String[] v = M.get(key);
@@ -221,6 +223,165 @@ public final class I18n {
         put("area_top", " · {0} TOP", " · {0} TOP", " · {0} TOP");
         put("best_areas", "Mejores zonas", "Best areas", "Melhores zonas");
         put("map_locating", "Ubicando zonas…", "Placing areas…", "Localizando zonas…");
+
+        // ---------- v2 UI: modules, questions, help sheets ----------
+        put("what_is_this", "¿Qué es esto?", "What is this?", "O que é isto?");
+        put("got_it", "Entendido", "Got it", "Entendi");
+        put("example", "Ejemplo", "Example", "Exemplo");
+        put("in_practice", "En la práctica", "In practice", "Na prática");
+        put("status_on_sub", "Todo listo. Abre Uber y conéctate.", "All set. Open Uber and go online.", "Tudo pronto. Abra a Uber e fique online.");
+        put("status_off_sub", "Toca aquí para activarlo.", "Tap here to turn it on.", "Toque aqui para ativar.");
+        put("of_goal", "de {0}", "of {0}", "de {0}");
+        put("real_hour", "Real {0}/h", "Real {0}/h", "Real {0}/h");
+        put("real_hour_none", "Real: —", "Real: —", "Real: —");
+        put("best_trip", "Mejor viaje: {0} · {1}", "Best trip: {0} · {1}", "Melhor viagem: {0} · {1}");
+        put("best_trip_week", "Mejor viaje de la semana: {0} · {1}", "Best trip this week: {0} · {1}", "Melhor viagem da semana: {0} · {1}");
+        put("week", "Tu semana", "Your week", "Sua semana");
+        put("week_best_day", "Mejor día: {0}, {1}/h", "Best day: {0}, {1}/h", "Melhor dia: {0}, {1}/h");
+        put("week_avg", "Promedio real de la semana: {0}/h", "Real average this week: {0}/h", "Média real da semana: {0}/h");
+        put("week_empty", "Conduce con Copiloto activo y aquí verás tus días buenos y malos.", "Drive with Copiloto on and your good and bad days show up here.", "Dirija com o Copiloto ativo e aqui aparecem seus dias bons e ruins.");
+        put("good_day", "Bueno", "Good", "Bom");
+        put("ok_day", "Cerca", "Close", "Perto");
+        put("bad_day", "Flojo", "Slow", "Fraco");
+        put("map_best_now", "Mejor ahora: {0} · {1}/km", "Best now: {0} · {1}/km", "Melhor agora: {0} · {1}/km");
+        put("map_open", "Ver mapa completo", "Open full map", "Ver mapa completo");
+        put("your_settings", "Tus ajustes", "Your settings", "Seus ajustes");
+        put("q_vehicle", "¿Qué manejas?", "What do you drive?", "O que você dirige?");
+        put("q_earn", "¿Cuánto quieres ganar?", "How much do you want to earn?", "Quanto quer ganhar?");
+        put("q_avoid", "¿Qué evitar?", "What to avoid?", "O que evitar?");
+        put("q_home", "¿Dónde vives?", "Where do you live?", "Onde você mora?");
+        put("q_earn_sub", "Con esto Copiloto decide si una oferta es buena para ti. Siempre en lo que te queda, ya sin costos.",
+                "Copiloto uses this to decide if an offer is good for you. Always what you keep, after costs.",
+                "O Copiloto usa isto para decidir se uma oferta é boa para você. Sempre o que sobra, já sem custos.");
+        put("q_avoid_sub", "Lo que nunca quieres, o quieres ver con cuidado.", "What you never want, or want to check carefully.", "O que você nunca quer, ou quer ver com cuidado.");
+        put("q_home_sub", "Para terminar cerca de casa y no alejarte de más.", "So you finish near home and don't stray too far.", "Para terminar perto de casa e não se afastar demais.");
+        put("q_vehicle_sub", "Para calcular cuánto te cuesta cada km.", "To work out what each km costs you.", "Para calcular quanto custa cada km.");
+        put("earn_practice", "Un viaje de 30 min debe dejarte {0} o más para salir en verde.", "A 30-min trip must leave you {0} or more to show green.", "Uma viagem de 30 min deve deixar {0} ou mais para sair verde.");
+        put("day_goal_line", "Se mide con el contador de ganancias de Uber. Al cumplirla, Rumbo a casa se enciende solo.",
+                "Measured with Uber's earnings counter. When you reach it, Heading home turns on by itself.",
+                "Medida com o contador de ganhos da Uber. Ao atingir, Rumo a casa liga sozinho.");
+        put("big_line", "Con tu meta de {0}: un viaje que te deja {1} o más y supera tu meta por hora sale en arcoíris.",
+                "With your {0} goal: a trip that leaves you {1} or more and beats your hourly goal shows rainbow.",
+                "Com sua meta de {0}: uma viagem que deixa {1} ou mais e passa da meta por hora sai em arco-íris.");
+        put("your_offers_say", "LO QUE DICEN TUS OFERTAS", "WHAT YOUR OFFERS SAY", "O QUE SUAS OFERTAS DIZEM");
+        put("advice_wait", "Después de 50 ofertas, aquí verás si tu meta es realista.", "After 50 offers you'll see here whether your goal is realistic.", "Depois de 50 ofertas você verá aqui se sua meta é realista.");
+        put("card_guide", "Cómo leer la tarjeta", "How to read the card", "Como ler o cartão");
+        put("card_guide_sub", "Aparece encima de la oferta de Uber. Una a la vez. Copiloto nunca acepta ni rechaza por ti.",
+                "It appears above Uber's offer. One at a time. Copiloto never accepts or declines for you.",
+                "Aparece acima da oferta da Uber. Uma por vez. O Copiloto nunca aceita nem recusa por você.");
+        put("guide_amount", "Lo que te queda, ya sin energía ni mantenimiento.", "What you keep, after energy and maintenance.", "O que sobra, já sem energia nem manutenção.");
+        put("guide_bar", "La raya blanca es tu meta por hora. Pasar la raya = ganas más que tu meta.", "The white mark is your hourly goal. Past the mark = you earn more than your goal.", "A risca branca é sua meta por hora. Passar a risca = ganha mais que a meta.");
+        put("guide_top", "Buen pago por km para Costa Rica, sin importar tus ajustes.", "Good pay per km for Costa Rica, whatever your settings.", "Bom pagamento por km na Costa Rica, independente dos seus ajustes.");
+        put("guide_time", "Recogida + viaje, todo incluido.", "Pickup + trip, all included.", "Busca + viagem, tudo incluído.");
+        put("colors", "Los colores", "The colours", "As cores");
+        put("c_rainbow", "Arcoíris · excelente para tus metas", "Rainbow · excellent for your goals", "Arco-íris · excelente para suas metas");
+        put("c_green", "Verde · buena, cumple tu meta", "Green · good, meets your goal", "Verde · boa, cumpre sua meta");
+        put("c_amber", "Ámbar · regular, piénsalo", "Amber · so-so, think about it", "Âmbar · regular, pense bem");
+        put("c_rose", "Rojo claro · paga poco", "Light red · pays little", "Vermelho claro · paga pouco");
+        put("c_red", "Tarjeta roja · efectivo o zona de peligro", "Red card · cash or danger zone", "Cartão vermelho · dinheiro ou zona de perigo");
+        put("c_bubble", "Burbuja: verde leyendo, gris Uber desconectado, ámbar no puede leer.", "Bubble: green reading, grey Uber offline, amber can't read.", "Bolha: verde lendo, cinza Uber offline, âmbar não consegue ler.");
+        put("more", "Pantalla y voz", "Screen and voice", "Tela e voz");
+        put("more_sub", "Burbuja, voz y prueba", "Bubble, voice and test", "Bolha, voz e teste");
+        put("edit_home", "Editar inicio", "Edit home", "Editar início");
+        put("edit_home_q", "¿Qué mostrar en inicio?", "What to show on home?", "O que mostrar no início?");
+        put("zones_row", "Zonas de riesgo", "Risk zones", "Zonas de risco");
+        put("home_area_label", "Tu zona (como la escribe Uber)", "Your area (as Uber writes it)", "Sua zona (como a Uber escreve)");
+        put("auto_hour", "Rumbo a casa desde la hora", "Heading home from", "Rumo a casa a partir de");
+        put("max_pickup_s", "Máx. hasta la recogida", "Max to pickup", "Máx. até a busca");
+        put("max_trip_s", "Máx. de viaje", "Max trip", "Máx. de viagem");
+        put("no_limit", "0 = sin límite", "0 = no limit", "0 = sem limite");
+        put("fixed_s", "Costos fijos", "Fixed costs", "Custos fixos");
+        put("fee_s", "Comisión extra", "Extra commission", "Comissão extra");
+
+        // Help sheets: h_<key>_t title, h_<key> text, h_<key>_ex example (optional)
+        put("h_status_t", "Estado", "Status", "Status");
+        put("h_status", "Verde: Copiloto está leyendo las ofertas de Uber. Rojo: el lector está apagado y no verás tarjetas.",
+                "Green: Copiloto is reading Uber's offers. Red: the reader is off and you won't see cards.",
+                "Verde: o Copiloto está lendo as ofertas da Uber. Vermelho: o leitor está desligado e você não verá cartões.");
+        put("h_today_t", "Hoy", "Today", "Hoje");
+        put("h_today", "Lo que llevas ganado hoy, según el contador de Uber, contra tu meta del día. Abajo, cuántas ofertas fueron buenas, regulares o malas.",
+                "What you've earned today, from Uber's counter, against your daily goal. Below, how many offers were good, so-so or bad.",
+                "Quanto você ganhou hoje, pelo contador da Uber, contra sua meta do dia. Abaixo, quantas ofertas foram boas, regulares ou ruins.");
+        put("h_real_t", "Promedio real por hora", "Real hourly average", "Média real por hora");
+        put("h_real", "Lo que te quedó (ganancias de Uber menos costos de los viajes) dividido entre las horas conectado, contando las esperas. Es tu ganancia de verdad, no la de una oferta.",
+                "What you kept (Uber earnings minus trip costs) divided by hours online, waiting included. Your true earnings, not one offer's.",
+                "O que sobrou (ganhos da Uber menos custos das viagens) dividido pelas horas online, contando as esperas. Seu ganho de verdade, não o de uma oferta.");
+        put("h_real_ex", "Ganaste ₡30.000, los viajes costaron ₡6.000 y estuviste 5 h conectado: ₡24.000 ÷ 5 = ₡4.800/h.",
+                "You earned ₡30,000, trips cost ₡6,000 and you were online 5 h: ₡24,000 ÷ 5 = ₡4,800/h.",
+                "Você ganhou ₡30.000, as viagens custaram ₡6.000 e ficou 5 h online: ₡24.000 ÷ 5 = ₡4.800/h.");
+        put("h_week_t", "Tu semana", "Your week", "Sua semana");
+        put("h_week", "Cada barra es un día, según tu promedio real por hora. Verde: superaste tu meta. Ámbar: estuviste cerca (75% o más). Rojo: día flojo. Gris: sin datos.",
+                "Each bar is a day, by your real hourly average. Green: you beat your goal. Amber: close (75% or more). Red: slow day. Grey: no data.",
+                "Cada barra é um dia, pela sua média real por hora. Verde: passou da meta. Âmbar: perto (75% ou mais). Vermelho: dia fraco. Cinza: sem dados.");
+        put("h_best_t", "Mejor viaje", "Best trip", "Melhor viagem");
+        put("h_best", "El viaje aceptado que más te dejó, ya sin costos.", "The accepted trip that left you the most, after costs.", "A viagem aceita que mais rendeu, já sem custos.");
+        put("h_heading_t", "Rumbo a casa", "Heading home", "Rumo a casa");
+        put("h_heading", "Encendido, solo salen en verde los viajes que terminan en tu zona. La tarjeta dice si te acerca o te aleja de casa.",
+                "When on, only trips ending in your area show green. The card says whether it brings you closer or further from home.",
+                "Ligado, só saem em verde as viagens que terminam na sua zona. O cartão diz se aproxima ou afasta de casa.");
+        put("h_map_t", "Dónde pagan mejor", "Where it pays best", "Onde paga melhor");
+        put("h_map", "Dónde empiezan tus ofertas y cuánto pagan por km, según tus últimos 30 días.", "Where your offers start and what they pay per km, from your last 30 days.", "Onde suas ofertas começam e quanto pagam por km, nos seus últimos 30 dias.");
+        put("h_hour_t", "Meta por hora", "Hourly goal", "Meta por hora");
+        put("h_hour", "Lo mínimo que quieres ganar por hora, ya sin costos. Una oferta que la alcanza sale en verde.",
+                "The least you want to earn per hour, after costs. An offer that reaches it shows green.",
+                "O mínimo que quer ganhar por hora, já sem custos. Uma oferta que atinge sai em verde.");
+        put("h_hour_ex", "Con ₡5.000/h, un viaje de 30 min debe dejarte ₡2.500 o más. ₡5.000 ≈ US$10, el salario mínimo de EE. UU.",
+                "With ₡5,000/h, a 30-min trip must leave you ₡2,500 or more. ₡5,000 ≈ US$10, the US minimum wage.",
+                "Com ₡5.000/h, uma viagem de 30 min deve deixar ₡2.500 ou mais. ₡5.000 ≈ US$10, o salário mínimo dos EUA.");
+        put("h_day_t", "Meta del día", "Daily goal", "Meta do dia");
+        put("h_day", "Cuánto quieres ganar en el día. Al cumplirla, Copiloto enciende Rumbo a casa solo.", "How much you want to earn in the day. When reached, Copiloto turns on Heading home by itself.", "Quanto quer ganhar no dia. Ao atingir, o Copiloto liga Rumo a casa sozinho.");
+        put("h_big_t", "Viaje grande", "Big trip", "Viagem grande");
+        put("h_big", "Un viaje largo que paga bien vale más que uno corto, porque no esperas la siguiente oferta.", "A long trip that pays well beats a short one, because you don't wait for the next offer.", "Uma viagem longa que paga bem vale mais que uma curta, porque você não espera a próxima oferta.");
+        put("h_big_ex", "Meta del día ₡30.000 con 10%: un viaje que te deja ₡3.000 o más y supera tu meta por hora sale en arcoíris.",
+                "Daily goal ₡30,000 with 10%: a trip that leaves you ₡3,000 or more and beats your hourly goal shows rainbow.",
+                "Meta do dia ₡30.000 com 10%: uma viagem que deixa ₡3.000 ou mais e passa da meta por hora sai em arco-íris.");
+        put("h_top_t", "TOP", "TOP", "TOP");
+        put("h_top", "Un buen pago por km para Costa Rica, sin importar tus ajustes. Empieza en ₡350/km y, tras 100 ofertas, aprende tu mejor 10% por hora del día.",
+                "Good pay per km for Costa Rica, whatever your settings. Starts at ₡350/km and, after 100 offers, learns your best 10% by time of day.",
+                "Bom pagamento por km na Costa Rica, independente dos ajustes. Começa em ₡350/km e, após 100 ofertas, aprende seus melhores 10% por horário.");
+        put("h_cash_t", "Evitar efectivo", "Avoid cash", "Evitar dinheiro");
+        put("h_cash", "Los viajes en efectivo salen en tarjeta roja, paguen lo que paguen.", "Cash trips show as a red card, whatever they pay.", "Viagens em dinheiro saem em cartão vermelho, paguem o que pagarem.");
+        put("h_trips_t", "Pasajero nuevo", "New rider", "Passageiro novo");
+        put("h_trips", "Si el pasajero tiene menos viajes que esto, la tarjeta te avisa en ámbar.", "If the rider has fewer trips than this, the card warns you in amber.", "Se o passageiro tiver menos viagens que isto, o cartão avisa em âmbar.");
+        put("h_trips_ex", "Con 10: alguien con 3 viajes sale marcado como nuevo.", "With 10: someone with 3 trips is flagged as new.", "Com 10: alguém com 3 viagens sai marcado como novo.");
+        put("h_rating_t", "Calificación mínima", "Minimum rating", "Nota mínima");
+        put("h_rating", "Si el pasajero tiene menos estrellas que esto, la tarjeta te avisa.", "If the rider's rating is below this, the card warns you.", "Se o passageiro tiver nota abaixo disto, o cartão avisa.");
+        put("h_zones_t", "Zonas de riesgo", "Risk zones", "Zonas de risco");
+        put("h_zones", "Lugares que marcas tú, exactos como los escribe Uber (barrio - distrito - cantón). Además, Copiloto detecta las Zonas de Alerta de Uber.",
+                "Places you mark, exactly as Uber writes them (neighbourhood - district - canton). Copiloto also detects Uber's own Alert Zones.",
+                "Lugares que você marca, exatos como a Uber escreve (bairro - distrito - cantão). O Copiloto também detecta as Zonas de Alerta da Uber.");
+        put("h_homeplace_t", "Tu zona", "Your area", "Sua zona");
+        put("h_homeplace", "Escríbela como la escribe Uber. Puedes poner varias separadas por comas.", "Write it as Uber does. You can add several, separated by commas.", "Escreva como a Uber escreve. Pode pôr várias separadas por vírgulas.");
+        put("h_homeplace_ex", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA");
+        put("h_autohour_t", "Rumbo a casa automático", "Automatic heading home", "Rumo a casa automático");
+        put("h_autohour", "Desde esta hora, Rumbo a casa se enciende solo. Déjalo vacío para no usarlo.", "From this hour, Heading home turns on by itself. Leave empty to not use it.", "A partir desta hora, Rumo a casa liga sozinho. Deixe vazio para não usar.");
+        put("h_autohour_ex", "18 = desde las 6 de la tarde.", "18 = from 6 pm.", "18 = a partir das 6 da tarde.");
+        put("h_pickup_t", "Máximo hasta la recogida", "Max to pickup", "Máximo até a busca");
+        put("h_pickup", "Si la recogida está más lejos, la tarjeta te avisa. 0 = sin límite.", "If the pickup is further, the card warns you. 0 = no limit.", "Se a busca estiver mais longe, o cartão avisa. 0 = sem limite.");
+        put("h_pickup_ex", "Con 3 km: una recogida a 4,2 km sale marcada.", "With 3 km: a pickup 4.2 km away is flagged.", "Com 3 km: uma busca a 4,2 km sai marcada.");
+        put("h_triplen_t", "Máximo de viaje", "Max trip", "Máximo de viagem");
+        put("h_triplen", "Si el viaje es más largo, la tarjeta te avisa. Útil para no terminar lejos de casa. 0 = sin límite.", "If the trip is longer, the card warns you. Useful to not end far from home. 0 = no limit.", "Se a viagem for mais longa, o cartão avisa. Útil para não terminar longe de casa. 0 = sem limite.");
+        put("h_eff_t", "Rendimiento", "Efficiency", "Rendimento");
+        put("h_eff", "Cuántos km haces con 1 kWh (eléctrico) o 1 litro. Lo ves en la pantalla del carro.", "How many km you get from 1 kWh (electric) or 1 litre. Your car's screen shows it.", "Quantos km você faz com 1 kWh (elétrico) ou 1 litro. A tela do carro mostra.");
+        put("h_eff_ex", "BYD Yuan Pro: unos 6,5 km/kWh en ciudad.", "BYD Yuan Pro: about 6.5 km/kWh in town.", "BYD Yuan Pro: uns 6,5 km/kWh na cidade.");
+        put("h_price_t", "Precio de la energía", "Energy price", "Preço da energia");
+        put("h_price", "Lo que pagas por kWh o por litro. Si cargas en casa suele ser mucho menos que en un cargador rápido.", "What you pay per kWh or litre. Charging at home is usually much cheaper than a fast charger.", "O que você paga por kWh ou litro. Carregar em casa costuma ser bem mais barato que num carregador rápido.");
+        put("h_maint_t", "Mantenimiento", "Maintenance", "Manutenção");
+        put("h_maint", "Llantas, frenos, revisiones… repartido por km.", "Tyres, brakes, services… spread per km.", "Pneus, freios, revisões… dividido por km.");
+        put("h_maint_ex", "₡300.000 al año en 20.000 km = ₡15/km.", "₡300,000 a year over 20,000 km = ₡15/km.", "₡300.000 por ano em 20.000 km = ₡15/km.");
+        put("h_fixed_t", "Costos fijos", "Fixed costs", "Custos fixos");
+        put("h_fixed", "Seguro, cuota del carro, plan de celular… por hora manejada. 0 si no quieres contarlos.", "Insurance, car payment, phone plan… per driving hour. 0 to leave them out.", "Seguro, parcela do carro, plano de celular… por hora dirigida. 0 para não contar.");
+        put("h_fixed_ex", "₡40.000 al mes en 160 h = ₡250/h.", "₡40,000 a month over 160 h = ₡250/h.", "₡40.000 por mês em 160 h = ₡250/h.");
+        put("h_fee_t", "Comisión extra", "Extra commission", "Comissão extra");
+        put("h_fee", "Déjalo en 0: el monto de la oferta de Uber ya es tu ganancia. Úsalo solo si alguien más se lleva un %, como el dueño del carro.",
+                "Leave it at 0: Uber's offer amount is already your earnings. Use it only if someone else takes a %, like the car's owner.",
+                "Deixe em 0: o valor da oferta da Uber já é seu ganho. Use só se outra pessoa leva uma %, como o dono do carro.");
+        put("h_bubble_t", "Burbuja", "Bubble", "Bolha");
+        put("h_bubble", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",
+                "A small dot at the edge while Uber is open. Green: reading. Grey: Uber offline. Amber: can't read the screen.",
+                "Um ponto pequeno na borda enquanto a Uber está aberta. Verde: lendo. Cinza: Uber offline. Âmbar: não consegue ler a tela.");
+        put("h_voice_t", "Voz", "Voice", "Voz");
+        put("h_voice", "Apagada por defecto. «Avisos» solo habla en peligro o efectivo. «Todo» dice cada veredicto.", "Off by default. “Warnings” only speaks for danger or cash. “All” says every verdict.", "Desligada por padrão. «Avisos» só fala em perigo ou dinheiro. «Tudo» diz cada veredicto.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",
