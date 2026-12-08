@@ -237,7 +237,7 @@ public class OfferService extends AccessibilityService {
     /** Where Uber's offer card starts on screen (top of its product/fare line), or -1 if unknown. */
     private int anchorTop = -1;
 
-    private static int uberCardTop(List<Item> items, Offer o) {
+    private int uberCardTop(List<Item> items, Offer o) {
         int fareTop = -1;
         for (Item it : items) {
             if (it.bounds.isEmpty() || it.text.startsWith(OfferParser.ICON)) continue;
@@ -248,11 +248,14 @@ public class OfferService extends AccessibilityService {
             }
         }
         if (fareTop < 0) return -1;
-        int top = fareTop;
-        // The product name ("UberX") sits just above the fare, at the top of Uber's card
+        // Above the fare Uber puts a row of chips ("UberX", "Exclusiva") and the card's own padding:
+        // never less than ~60dp, more if the chips are seen higher up
+        int top = fareTop - dp(60);
         for (Item it : items) {
-            if (it.bounds.isEmpty() || o.product.isEmpty() || !it.text.equals(o.product)) continue;
-            if (it.bounds.top < fareTop && fareTop - it.bounds.top < 260) top = Math.min(top, it.bounds.top);
+            if (it.bounds.isEmpty() || it.bounds.top >= fareTop || fareTop - it.bounds.top > dp(110)) continue;
+            String t = it.text.toLowerCase(Locale.ROOT);
+            if (t.contains("uber") || t.contains("exclusiva") || t.contains("comfort") || t.contains("flash")
+                    || (!o.product.isEmpty() && it.text.equals(o.product))) top = Math.min(top, it.bounds.top - dp(16));
         }
         return top;
     }
@@ -731,7 +734,7 @@ public class OfferService extends AccessibilityService {
         int screenW = getResources().getDisplayMetrics().widthPixels;
         v.measure(View.MeasureSpec.makeMeasureSpec(Math.round(screenW * 0.94f), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int y = anchorTop - v.getMeasuredHeight() - dp(28); // Uber's card has its own padding above the name
+        int y = anchorTop - v.getMeasuredHeight() - dp(10); // small gap above Uber's card
         return y < dp(36) ? -1 : y;
     }
 
