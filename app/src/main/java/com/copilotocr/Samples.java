@@ -22,4 +22,34 @@ public final class Samples {
                 "ESCAZU -ESCAZU",
                 "Me interesa");
     }
+
+    /** Real Alajuela offer (Dec 2026): whole-number fare, street address pickup, "Exclusiva" tag. */
+    public static List<String> alajuela() {
+        return Arrays.asList(
+                "UberX", "Exclusiva",
+                "3.294 CRC",
+                "30 min • 13.7 km",
+                "4,88 (1248)",
+                "+550,00 CRC incluido",
+                "A 9 min (3.0 km) de distancia",
+                "Av. 2 Alfaro Ruíz, ALAJUELA - ALAJUELA",
+                "Viaje: 21 min (10.7 km)",
+                "GUACIMA - ALAJUELA",
+                "Aceptar");
+    }
+
+    /** Same offer as the reader may see it if Uber splits numbers and units into separate pieces. */
+    public static List<String> alajuelaSplit() {
+        return Arrays.asList(
+                "UberX", "Exclusiva",
+                "3.294", "CRC",
+                "30 min", "•", "13.7 km",
+                "4,88", "(1248)",
+                "+550,00 CRC incluido",
+                "A 9 min (3.0 km) de distancia",
+                "Av. 2 Alfaro Ruíz, ALAJUELA - ALAJUELA",
+                "Viaje: 21 min (10.7 km)",
+                "GUACIMA - ALAJUELA",
+                "Aceptar");
+    }
 }

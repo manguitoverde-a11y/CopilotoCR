@@ -56,6 +56,35 @@ public final class OfferParser {
                 && s.matches(".*[A-Za-zÁÉÍÓÚÑáéíóúñ].*");
     }
 
+    private static final Pattern UNIT = Pattern.compile("^(CRC|₡|km|min|[•·]|\\(\\d[\\d.,]*\\))$", CI);
+    private static final Pattern BARE_NUMBER = Pattern.compile("^\\d[\\d.,]*$");
+
+    /**
+     * Uber may draw a value and its unit as separate pieces ("3.294" + "CRC", "30 min" + "•" + "13.7 km",
+     * "4,88" + "(1248)"). Glue those pieces back into the lines the parser expects.
+     */
+    static List<String> mergeFragments(List<String> in) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < in.size(); i++) {
+            String cur = in.get(i);
+            if (cur.startsWith(ICON)) { out.add(cur); continue; }
+            while (i + 1 < in.size() && !in.get(i + 1).startsWith(ICON)) {
+                String next = in.get(i + 1);
+                boolean glue = (BARE_NUMBER.matcher(cur).matches() && UNIT.matcher(next).matches())
+                        || cur.endsWith("•") || cur.endsWith("·")
+                        || next.equals("•") || next.equals("·")
+                        || ((next.startsWith("•") || next.startsWith("·")) && cur.matches("(?i).*\\d\\s*min$"))
+                        || (next.equalsIgnoreCase("CRC") && cur.matches(".*\\d$"))
+                        || (next.matches("^\\(\\d[\\d.,]*\\)$") && cur.matches("^\\d[.,]\\d{1,2}$"));
+                if (!glue) break;
+                cur = cur + " " + next;
+                i++;
+            }
+            out.add(cur);
+        }
+        return out;
+    }
+
     private static String nextText(List<String> lines, int i) {
         for (int k = i + 1; k < lines.size() && k <= i + 3; k++) if (!lines.get(k).startsWith(ICON)) return lines.get(k);
         return null;
@@ -72,6 +101,7 @@ public final class OfferParser {
             }
         }
 
+        lines = mergeFragments(lines);
         Offer o = new Offer();
         List<double[]> fareCandidates = new ArrayList<>(); // {lineIndex, value}
         int totalIdx = -1, pickupIdx = -1, tripIdx = -1;

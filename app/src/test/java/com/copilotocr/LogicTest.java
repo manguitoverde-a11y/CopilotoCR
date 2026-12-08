@@ -40,6 +40,23 @@ public class LogicTest {
         assertFalse(o.uberAlertPickup || o.uberAlertDropoff);
     }
 
+    @Test public void parsesAlajuelaCard() {
+        for (List<String> lines : Arrays.asList(Samples.alajuela(), Samples.alajuelaSplit())) {
+            Offer o = OfferParser.parse(lines);
+            assertNotNull(o);
+            assertEquals(3294, o.fare, 0.001);
+            assertEquals(550, o.boost, 0.001);
+            assertEquals(30, o.totalMin);
+            assertEquals(13.7, o.totalKm, 0.001);
+            assertEquals(3.0, o.pickupKm, 0.001);
+            assertEquals(10.7, o.tripKm, 0.001);
+            assertEquals(4.88, o.rating, 0.001);
+            assertEquals(1248, o.riderTrips);
+            assertEquals("Av. 2 Alfaro Ruíz, ALAJUELA - ALAJUELA", o.pickupLoc);
+            assertEquals("GUACIMA - ALAJUELA", o.dropoffLoc);
+        }
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }
