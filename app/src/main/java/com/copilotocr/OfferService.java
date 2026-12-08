@@ -162,15 +162,25 @@ public class OfferService extends AccessibilityService {
         Offer offer = OfferParser.parse(texts);
 
         if (offer == null) {
-            if (card != null) { handler.removeCallbacks(hideRunnable); handler.postDelayed(hideRunnable, HIDE_AFTER_MS); }
+            // Uber may hide the offer card from accessibility: fall back to reading the screen (OCR).
+            requestOcr(now);
+            if (card != null && now - lastOcrOfferAt > 2500) {
+                handler.removeCallbacks(hideRunnable);
+                handler.postDelayed(hideRunnable, HIDE_AFTER_MS);
+            }
             checkAccepted(texts, now);
             logUnreadScreen(items, texts, now);
             return;
         }
+        onOffer(offer, items, "nodes");
+    }
+
+    /** Common path once an offer was read, from the screen's text nodes or from OCR. */
+    private void onOffer(Offer offer, List<Item> items, String source) {
         handler.removeCallbacks(hideRunnable);
         if (offer.signature().equals(lastSignature) && card != null) return;
         lastSignature = offer.signature();
-        store.setDiag("offer", stamp() + " · " + Text.crc(offer.fare) + " · " + offer.totalMin + " min");
+        store.setDiag("offer", stamp() + " · " + Text.crc(offer.fare) + " · " + offer.totalMin + " min · " + source);
 
         Profile profile = store.profile();
         boolean goal = store.goalReachedToday(profile);
@@ -180,9 +190,97 @@ public class OfferService extends AccessibilityService {
         speak(e.spoken(profile.voiceMode), profile.lang);
         try { currentRowId = store.log(e); } catch (Exception ex) { currentRowId = -1; }
 
-        if (profile.learningMode) store.appendLearning(dump(items, offer));
-        checkAlertColour(items, offer, profile, goal);
+        if (profile.learningMode) store.appendLearning("OFFER via " + source + "\n" + dump(items, offer));
+        if (!"ocr".equals(source)) checkAlertColour(items, offer, profile, goal);
         if (e.headingHome) computeHomeDelta(e, profile);
+    }
+
+    // ---------------- OCR fallback (screenshot + on-device text recognition) ----------------
+    private long lastOcrAt, lastOcrOfferAt;
+    private boolean ocrBusy;
+    private com.google.mlkit.vision.text.TextRecognizer recognizer;
+
+    private void requestOcr(long now) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || ocrBusy || now - lastOcrAt < 1500) return;
+        ocrBusy = true;
+        lastOcrAt = now;
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult result) {
+                    HardwareBuffer hb = result.getHardwareBuffer();
+                    Bitmap bmp = null;
+                    try {
+                        Bitmap hw = Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
+                        if (hw != null) bmp = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    } catch (Exception ignored) {
+                    } finally {
+                        hb.close();
+                    }
+                    if (bmp == null) { ocrBusy = false; return; }
+                    runOcr(bmp);
+                }
+
+                @Override public void onFailure(int errorCode) {
+                    ocrBusy = false;
+                    store.setDiag("ocr", stamp() + " screenshot error " + errorCode);
+                }
+            });
+        } catch (Exception ex) {
+            ocrBusy = false;
+        }
+    }
+
+    private void runOcr(Bitmap full) {
+        // Only the lower part of the screen: Uber's offer card. Our own card sits at the top and is skipped.
+        int top = Math.round(full.getHeight() * 0.38f);
+        final Bitmap crop = Bitmap.createBitmap(full, 0, top, full.getWidth(), full.getHeight() - top);
+        final int offsetY = top;
+        if (recognizer == null) {
+            recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+                    com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+        }
+        recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(crop, 0))
+                .addOnSuccessListener(text -> {
+                    try {
+                        List<Item> items = new ArrayList<>();
+                        for (com.google.mlkit.vision.text.Text.TextBlock b : text.getTextBlocks()) {
+                            for (com.google.mlkit.vision.text.Text.Line l : b.getLines()) {
+                                Rect r = l.getBoundingBox() == null ? new Rect() : new Rect(l.getBoundingBox());
+                                r.offset(0, offsetY);
+                                items.add(new Item(l.getText(), r, "ocr", ""));
+                            }
+                        }
+                        // Read top to bottom, left to right, like the card
+                        items.sort((a, b) -> Math.abs(a.bounds.top - b.bounds.top) > 12
+                                ? Integer.compare(a.bounds.top, b.bounds.top) : Integer.compare(a.bounds.left, b.bounds.left));
+                        List<String> texts = new ArrayList<>();
+                        for (Item it : items) texts.add(it.text);
+                        Offer offer = OfferParser.parse(texts);
+                        store.setDiag("ocr", stamp() + " · " + items.size() + " lines · " + (offer == null ? "no offer" : "offer"));
+                        if (offer != null) {
+                            lastOcrOfferAt = SystemClock.uptimeMillis();
+                            // Uber's alert zones: brown address check on the same screenshot
+                            for (Item it : items) {
+                                if (it.text.equals(offer.pickupLoc) && brownish(full, it.bounds)) offer.uberAlertPickup = true;
+                                if (it.text.equals(offer.dropoffLoc) && brownish(full, it.bounds)) offer.uberAlertDropoff = true;
+                            }
+                            onOffer(offer, items, "ocr");
+                        } else if (card != null && SystemClock.uptimeMillis() - lastOcrOfferAt > 2500) {
+                            handler.removeCallbacks(hideRunnable);
+                            handler.postDelayed(hideRunnable, 600);
+                        }
+                    } catch (Throwable t) {
+                        store.setDiag("error", stamp() + " ocr " + t);
+                    } finally {
+                        ocrBusy = false;
+                        crop.recycle();
+                        full.recycle();
+                    }
+                })
+                .addOnFailureListener(err -> {
+                    ocrBusy = false;
+                    store.setDiag("ocr", stamp() + " failed " + err);
+                });
     }
 
     private long lastUnreadLog;
@@ -613,6 +711,7 @@ public class OfferService extends AccessibilityService {
         hide();
         hidePill.run();
         if (tts != null) tts.shutdown();
+        if (recognizer != null) recognizer.close();
         super.onDestroy();
     }
 }

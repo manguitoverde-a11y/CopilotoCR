@@ -308,6 +308,34 @@ public class MainActivity extends Activity {
         catch (Exception e) { return "?"; }
     }
 
+    /** Saves the learning log + diagnostics as a file in Downloads and opens the share sheet with it. */
+    private void exportLog() {
+        String body = "Copiloto CR v" + versionName() + "\n"
+                + "connected: " + store.diag("connected") + "\nseen: " + store.diag("seen")
+                + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nerror: " + store.diag("error")
+                + "\n\n" + store.learningLog();
+        String name = "copiloto-log-" + new SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()) + ".txt";
+        try {
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+            android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new IllegalStateException("no uri");
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                os.write(body.getBytes("UTF-8"));
+            }
+            toast("Descargas/" + name);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, t("export_log")));
+        } catch (Exception e) {
+            toast("Error: " + e.getMessage());
+        }
+    }
+
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     private static String fmt(double v) {
@@ -671,13 +699,8 @@ public class MainActivity extends Activity {
         });
         TextView exp = text(lm, t("export_log"), 14, MINT, MED);
         exp.setPadding(0, dp(12), 0, 0);
-        exp.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("text/plain");
-            i.putExtra(Intent.EXTRA_SUBJECT, "Copiloto CR learning log");
-            i.putExtra(Intent.EXTRA_TEXT, store.learningLog());
-            startActivity(Intent.createChooser(i, t("export_log")));
-        });
+        exp.setOnClickListener(v -> exportLog());
+        text(lm, store.learningLog().length() / 1024 + " KB", 12, SUB, REG).setPadding(0, dp(4), 0, 0);
     }
 
     // ===================== VEHICLE =====================
