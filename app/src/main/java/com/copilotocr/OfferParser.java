@@ -31,7 +31,7 @@ public final class OfferParser {
     private static final Pattern FARE_CRC = Pattern.compile(N + "\\s*CRC", CI);
     private static final Pattern FARE_SYM = Pattern.compile("₡\\s*" + N);
     private static final Pattern BOOST = Pattern.compile("\\+\\s*₡?\\s*" + N + "\\s*(?:CRC)?\\s*(?:incluido|included|incluído)", CI);
-    private static final Pattern TOTAL = Pattern.compile("^" + DUR + "\\s*[•·\\-]\\s*" + N + "\\s*km", CI);
+    private static final Pattern TOTAL = Pattern.compile("(?:^|\\s)" + DUR + "\\s*[•·\\-]\\s*" + N + "\\s*km", CI);
     private static final Pattern PICKUP = Pattern.compile(DUR + "\\s*\\(" + N + "\\s*km\\)\\s*(?:de distancia|away|de dist)", CI);
     private static final Pattern TRIP = Pattern.compile("(?:Viaje|Trip|Viagem)\\s*:?\\s*" + DUR + "\\s*\\(" + N + "\\s*km\\)", CI);
     private static final Pattern RATING = Pattern.compile("(\\d[.,]\\d{1,2})\\s*\\((\\d[\\d.,]*)\\)");
@@ -54,6 +54,30 @@ public final class OfferParser {
                 && !l.contains("crc") && !s.contains("₡")
                 && !l.contains("me interesa") && !l.contains("aceptar") && !l.contains("accept")
                 && s.matches(".*[A-Za-zÁÉÍÓÚÑáéíóúñ].*");
+    }
+
+    private static final Pattern PAREN = Pattern.compile("\\(([^)]*?)\\s*(km|min)\\)", CI);
+
+    /**
+     * Fixes typical text-recognition slips in numbers: "(l6 km)" → "(1.6 km)" is not guessable, but
+     * letters that look like digits are: l/I/| → 1, O/o → 0, S → 5 inside "(… km)" and before "min".
+     */
+    static List<String> ocrClean(List<String> in) {
+        List<String> out = new ArrayList<>();
+        for (String line : in) {
+            if (line.startsWith(ICON)) { out.add(line); continue; }
+            String l = line.replace('·', '•').replace("•", " • ").replaceAll("\\s+", " ").trim();
+            Matcher m = PAREN.matcher(l);
+            StringBuffer sb = new StringBuffer();
+            while (m.find()) {
+                String num = m.group(1).replaceAll("[lI|]", "1").replaceAll("[Oo]", "0").replace('S', '5').replace(" ", "");
+                m.appendReplacement(sb, Matcher.quoteReplacement("(" + num + " " + m.group(2) + ")"));
+            }
+            m.appendTail(sb);
+            // "A4 min" → "A 4 min"
+            out.add(sb.toString().replaceAll("^A(\\d)", "A $1"));
+        }
+        return out;
     }
 
     private static final Pattern UNIT = Pattern.compile("^(CRC|₡|km|min|[•·]|\\(\\d[\\d.,]*\\))$", CI);
@@ -101,7 +125,7 @@ public final class OfferParser {
             }
         }
 
-        lines = mergeFragments(lines);
+        lines = mergeFragments(ocrClean(lines));
         Offer o = new Offer();
         List<double[]> fareCandidates = new ArrayList<>(); // {lineIndex, value}
         int totalIdx = -1, pickupIdx = -1, tripIdx = -1;
@@ -129,7 +153,7 @@ public final class OfferParser {
             }
 
             m = TOTAL.matcher(line);
-            if (totalIdx < 0 && m.find()) { o.totalMin = minutes(m, 1, 2); o.totalKm = Text.num(m.group(3)); totalIdx = i; continue; }
+            if (totalIdx < 0 && !line.contains("(") && m.find()) { o.totalMin = minutes(m, 1, 2); o.totalKm = Text.num(m.group(3)); totalIdx = i; continue; }
 
             m = TRIP.matcher(line);
             if (tripIdx < 0 && m.find()) {

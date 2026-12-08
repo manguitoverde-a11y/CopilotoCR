@@ -57,6 +57,32 @@ public class LogicTest {
         }
     }
 
+    @Test public void parsesRealOcrLines() {
+        // Exactly what on-device text recognition returned on the driver's phone (08/12)
+        Offer a = OfferParser.parse(Arrays.asList("Parque Bellavista", "AVENIDA 33", "2 UberX Exclusiva", "X",
+                "1.152,64 CRC", "E", "42 15 min • 4.5 km", "* 4,94 (1832)", "Verificado",
+                "A4 min (l6 km) de distancia", "C. Alexander Humboldt, PAVAS - SAN JOSE",
+                "Viaje: 11 min (2.9 km)", "URUCA- SAN JOSE", "Aceptar"));
+        assertNotNull(a);
+        assertEquals(1152.64, a.fare, 0.001);
+        assertEquals(15, a.totalMin);
+        assertEquals(4.5, a.totalKm, 0.001);
+        assertEquals(4, a.pickupMin);
+        assertEquals(2.9, a.tripKm, 0.001);
+        assertEquals("C. Alexander Humboldt, PAVAS - SAN JOSE", a.pickupLoc);
+        assertEquals(1832, a.riderTrips);
+
+        Offer b = OfferParser.parse(Arrays.asList("Radar de viajes 2", "2 UberX", "X", "2.396,84 CRC",
+                "33 min •11.1 km", "* 4,83 (2304)", "A 12 min (4.2 km) de distancia",
+                "Calle 3 La Guápil, SAN FELIPE - ALAJUELITA", "Viaje: 21 min (6.9 km)", "HOSPITTAL - SAN JOSE", "Me interesa"));
+        assertNotNull(b);
+        assertEquals(2396.84, b.fare, 0.001);
+        assertEquals(33, b.totalMin);
+        assertEquals(11.1, b.totalKm, 0.001);
+        assertEquals(4.2, b.pickupKm, 0.001);
+        assertEquals("Calle 3 La Guápil, SAN FELIPE - ALAJUELITA", b.pickupLoc);
+    }
+
     @Test public void notAnOffer() {
         assertNull(OfferParser.parse(Arrays.asList("₡12.500", "Estás en línea", "Buscando viajes")));
     }

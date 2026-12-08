@@ -75,6 +75,33 @@ public class OfferService extends AccessibilityService {
         store = new Store(this);
         KeepAlive.scheduleWatchdog(this);
         store.setDiag("connected", stamp());
+        handler.removeCallbacks(ocrTick);
+        handler.postDelayed(ocrTick, 1500);
+    }
+
+    /**
+     * Uber's offer card is invisible to accessibility, so it sends no events of its own. While Uber is on
+     * screen we read the screen on a steady beat instead of waiting for events, so no offer is missed.
+     */
+    private final Runnable ocrTick = new Runnable() {
+        @Override public void run() {
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if ((pm == null || pm.isInteractive()) && uberOnScreen()) requestOcr(SystemClock.uptimeMillis());
+            } catch (Throwable ignored) {}
+            handler.postDelayed(this, 1500);
+        }
+    };
+
+    private boolean uberOnScreen() {
+        List<AccessibilityWindowInfo> windows = getWindows();
+        if (windows == null) return false;
+        for (AccessibilityWindowInfo w : windows) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root != null && root.getPackageName() != null && UBER_DRIVER.contentEquals(root.getPackageName())) return true;
+        }
+        return false;
     }
 
     private static String stamp() {
@@ -708,6 +735,7 @@ public class OfferService extends AccessibilityService {
     @Override public void onInterrupt() { hide(); }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(ocrTick);
         hide();
         hidePill.run();
         if (tts != null) tts.shutdown();
