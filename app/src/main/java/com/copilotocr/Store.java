@@ -106,6 +106,21 @@ public class Store extends SQLiteOpenHelper {
 
     // ---------- Zones ----------
     public List<Zone> zones() {
+        if (!prefs.getBoolean("presetsV1", false)) seedPresets();
+        return readZones();
+    }
+
+    /** Loads the researched GAM list once; zones the driver already has (same label) are kept as they are. */
+    private void seedPresets() {
+        List<Zone> mine = readZones();
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (Zone z : mine) have.add(Text.norm(z.label));
+        for (Zone p : Presets.gam()) if (!have.contains(Text.norm(p.label))) mine.add(p);
+        saveZones(mine);
+        prefs.edit().putBoolean("presetsV1", true).apply();
+    }
+
+    private List<Zone> readZones() {
         List<Zone> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(prefs.getString("zones", "[]"));
@@ -119,6 +134,7 @@ public class Store extends SQLiteOpenHelper {
                 z.startHour = j.optInt("start", -1);
                 z.endHour = j.optInt("end", -1);
                 z.note = j.optString("note");
+                z.suggested = j.optBoolean("suggested", false);
                 out.add(z);
             }
         } catch (Exception ignored) {}
@@ -130,7 +146,8 @@ public class Store extends SQLiteOpenHelper {
         try {
             for (Zone z : zones) {
                 a.put(new JSONObject().put("label", z.label).put("terms", z.terms).put("level", z.level)
-                        .put("appliesTo", z.appliesTo).put("start", z.startHour).put("end", z.endHour).put("note", z.note));
+                        .put("appliesTo", z.appliesTo).put("start", z.startHour).put("end", z.endHour).put("note", z.note)
+                        .put("suggested", z.suggested));
             }
         } catch (Exception ignored) {}
         prefs.edit().putString("zones", a.toString()).apply();

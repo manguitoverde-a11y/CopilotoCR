@@ -1390,9 +1390,22 @@ public class MainActivity extends Activity {
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPadding(dp(14), 0, dp(8), 0);
                 r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                text(col, z.label, 15, TXT, MED);
+                LinearLayout tl = hrow(col);
+                text(tl, z.label, 15, TXT, MED);
+                if (z.suggested) {
+                    TextView tag = text(tl, t("suggested"), 10, ACCENT, MED);
+                    tag.setLetterSpacing(0.08f);
+                    tag.setPadding(dp(6), dp(1), dp(6), dp(1));
+                    tag.setBackground(shape(ACCENT_SOFT, 6, 0));
+                    ((LinearLayout.LayoutParams) tag.getLayoutParams()).leftMargin = dp(8);
+                }
                 text(col, t(danger ? "level_danger" : "level_caution") + " · " + sideText(z) + " · " + hoursText(z), 13, SUB, REG)
                         .setPadding(0, dp(2), 0, 0);
+                if (z.suggested && !z.note.isEmpty()) {
+                    TextView nt = text(col, z.note, 12, MUTED, REG);
+                    nt.setPadding(0, dp(2), 0, 0);
+                    nt.setLineSpacing(0, 1.2f);
+                }
                 icon(r, R.drawable.ic_chevron, MUTED, 20);
                 r.setOnClickListener(v -> editZone(idx, null));
             }

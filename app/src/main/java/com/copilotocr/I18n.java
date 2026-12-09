@@ -347,9 +347,9 @@ public final class I18n {
         put("h_rating_t", "Calificación mínima", "Minimum rating", "Nota mínima");
         put("h_rating", "Si el pasajero tiene menos estrellas que esto, la tarjeta te avisa.", "If the rider's rating is below this, the card warns you.", "Se o passageiro tiver nota abaixo disto, o cartão avisa.");
         put("h_zones_t", "Zonas de riesgo", "Risk zones", "Zonas de risco");
-        put("h_zones", "Lugares que marcas tú, exactos como los escribe Uber (barrio - distrito - cantón). Además, Copiloto detecta las Zonas de Alerta de Uber.",
-                "Places you mark, exactly as Uber writes them (neighbourhood - district - canton). Copiloto also detects Uber's own Alert Zones.",
-                "Lugares que você marca, exatos como a Uber escreve (bairro - distrito - cantão). O Copiloto também detecta as Zonas de Alerta da Uber.");
+        put("h_zones", "Lugares que marcas tú, exactos como los escribe Uber (barrio - distrito - cantón). Además, Copiloto detecta las Zonas de Alerta de Uber. Las marcadas SUGERIDA vienen de datos del OIJ: edítalas o bórralas si no te sirven.",
+                "Places you mark, exactly as Uber writes them (neighbourhood - district - canton). Copiloto also detects Uber's own Alert Zones. Those marked SUGGESTED come from OIJ data: edit or delete them as you like.",
+                "Lugares que você marca, exatos como a Uber escreve (bairro - distrito - cantão). O Copiloto também detecta as Zonas de Alerta da Uber. As marcadas SUGERIDA vêm de dados do OIJ: edite ou apague se não servirem.");
         put("h_homeplace_t", "Tu zona", "Your area", "Sua zona");
         put("h_homeplace", "Escríbela como la escribe Uber. Puedes poner varias separadas por comas.", "Write it as Uber does. You can add several, separated by commas.", "Escreva como a Uber escreve. Pode pôr várias separadas por vírgulas.");
         put("h_homeplace_ex", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA", "ALAJUELA - ALAJUELA, SAN JOSE - ALAJUELA");
@@ -382,6 +382,7 @@ public final class I18n {
                 "Um ponto pequeno na borda enquanto a Uber está aberta. Verde: lendo. Cinza: Uber offline. Âmbar: não consegue ler a tela.");
         put("h_voice_t", "Voz", "Voice", "Voz");
         put("h_voice", "Apagada por defecto. «Avisos» solo habla en peligro o efectivo. «Todo» dice cada veredicto.", "Off by default. “Warnings” only speaks for danger or cash. “All” says every verdict.", "Desligada por padrão. «Avisos» só fala em perigo ou dinheiro. «Tudo» diz cada veredicto.");
+        put("suggested", "SUGERIDA", "SUGGESTED", "SUGERIDA");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

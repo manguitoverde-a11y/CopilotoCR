@@ -267,6 +267,31 @@ public class LogicTest {
         assertFalse(z.matches("ESCAZU - SANTA ANA"));
     }
 
+    @Test public void suggestedZonesArePrecise() {
+        List<Zone> g = Presets.gam();
+        assertTrue(any(g, "HATILLO 2 - HATILLO - SAN JOSE"));
+        assertTrue(any(g, "Calle 10, HATILLO - SAN JOSE"));
+        assertTrue(any(g, "SANTA RITA - ALAJUELA - ALAJUELA"));     // "*" = any district, canton fixed
+        assertTrue(any(g, "Santa Rita, ALAJUELA"));
+        assertFalse(any(g, "SANTA RITA - RIO CUARTO"));             // another canton's Santa Rita
+        assertFalse(any(g, "Calle 2, ALAJUELA - ALAJUELA"));        // Alajuela centro is not flagged as a whole
+        assertFalse(any(g, "LA PAZ - SAN RAFAEL - ALAJUELA"));
+        assertFalse(any(g, "MULTIPLAZA ESCAZU - SAN RAFAEL - ESCAZU"));
+        assertTrue(any(g, "SAN FELIPE - ALAJUELITA"));
+        for (Zone z : g) assertTrue(z.suggested && !z.note.isEmpty());
+        // Hatillo by night is danger, by day caution
+        Offer o = offer(3000, 20, 8, 0);
+        o.pickupLoc = "PAVAS - SAN JOSE"; o.dropoffLoc = "HATILLO 2 - HATILLO - SAN JOSE";
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        assertEquals(Evaluation.RISK_CAUTION, Evaluation.of(o, p, g, 14).risk);
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, g, 22).risk);
+    }
+
+    private static boolean any(List<Zone> zones, String loc) {
+        for (Zone z : zones) if (z.matches(loc)) return true;
+        return false;
+    }
+
     @Test public void zoneHours() {
         Zone z = new Zone();
         z.label = "Noche"; z.terms = "ESCAZU"; z.appliesTo = Zone.DROPOFF;

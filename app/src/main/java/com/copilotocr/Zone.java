@@ -16,6 +16,8 @@ public class Zone {
     /** Active hours [startHour, endHour). -1 = all day. Wraps past midnight (20 -> 5). */
     public int startHour = -1, endHour = -1;
     public String note = "";
+    /** Came from Copiloto's researched list (Presets), not typed by the driver. Editable all the same. */
+    public boolean suggested;
 
     public boolean activeAt(int hour) {
         if (startHour < 0 || endHour < 0 || startHour == endHour) return true;
@@ -60,7 +62,9 @@ public class Zone {
             if (want.isEmpty() || want.size() > loc.size()) continue;
             boolean ok = true;
             for (int i = 1; i <= want.size(); i++) {
-                if (!want.get(want.size() - i).equals(loc.get(loc.size() - i))) { ok = false; break; }
+                String w = want.get(want.size() - i);
+                // "*" = any one segment: a neighbourhood whose district Uber may print either way
+                if (!w.equals("*") && !w.equals(loc.get(loc.size() - i))) { ok = false; break; }
             }
             if (ok) return true;
         }
