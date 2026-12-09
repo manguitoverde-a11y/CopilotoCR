@@ -279,6 +279,18 @@ public class LogicTest {
         assertEquals(Evaluation.RISK_NONE, Evaluation.of(sample(), p, Collections.singletonList(z), 12).risk);
     }
 
+    @Test public void topNeverNextToAWarning() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Offer o = offer(4000, 30, 10, 0);                       // ₡400/km: TOP by itself
+        o.pickupLoc = "PAVAS - SAN JOSE"; o.dropoffLoc = "HATILLO 2 - HATILLO - SAN JOSE";
+        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 10, false, 350).top);
+        Zone z = new Zone();
+        z.terms = "HATILLO - SAN JOSE"; z.appliesTo = Zone.DROPOFF;
+        Evaluation e = Evaluation.of(o, p, Collections.singletonList(z), 10, false, 350);
+        assertNotEquals(Evaluation.RISK_NONE, e.risk);
+        assertFalse(e.top);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

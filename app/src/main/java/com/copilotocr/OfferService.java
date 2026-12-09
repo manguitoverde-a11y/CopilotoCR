@@ -73,6 +73,17 @@ public class OfferService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         store = new Store(this);
+        // If Copiloto ever crashes, keep the reason for Diagnóstico before Android restarts it
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                ex.printStackTrace(new java.io.PrintWriter(sw));
+                String st = sw.toString();
+                store.setDiagNow("crash", stamp() + " " + st.substring(0, Math.min(1500, st.length())));
+            } catch (Throwable ignored) {}
+            if (prev != null) prev.uncaughtException(th, ex);
+        });
         KeepAlive.scheduleWatchdog(this);
         store.setDiag("connected", stamp());
         handler.removeCallbacks(ocrTick);
@@ -95,15 +106,22 @@ public class OfferService extends AccessibilityService {
         }
     };
 
+    /** Uber is only a pop-up over another app (e.g. while texting): read the whole screen, not just the bottom. */
+    private boolean uberOverlay;
+
     private boolean uberOnScreen() {
         List<AccessibilityWindowInfo> windows = getWindows();
         if (windows == null) return false;
+        boolean any = false, inFront = false;
         for (AccessibilityWindowInfo w : windows) {
-            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue; // our own card/bubble
             AccessibilityNodeInfo root = w.getRoot();
-            if (root != null && root.getPackageName() != null && UBER_DRIVER.contentEquals(root.getPackageName())) return true;
+            if (root == null || root.getPackageName() == null || !UBER_DRIVER.contentEquals(root.getPackageName())) continue;
+            any = true;
+            if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive()) inFront = true;
         }
-        return false;
+        uberOverlay = any && !inFront;
+        return any;
     }
 
     private static String stamp() {
@@ -269,9 +287,15 @@ public class OfferService extends AccessibilityService {
     private boolean ocrBusy;
     private com.google.mlkit.vision.text.TextRecognizer recognizer;
 
+    private long ocrBusySince;
+
     private void requestOcr(long now) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || ocrBusy || now - lastOcrAt < 1500) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || now - lastOcrAt < 1500) return;
+        // A reading that never finished must not silence Copiloto: give up on it after 8 s
+        if (ocrBusy && now - ocrBusySince < 8000) return;
+        if (ocrBusy) store.setDiag("error", stamp() + " lectura atascada, reiniciada");
         ocrBusy = true;
+        ocrBusySince = now;
         lastOcrAt = now;
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
@@ -286,7 +310,13 @@ public class OfferService extends AccessibilityService {
                         hb.close();
                     }
                     if (bmp == null) { ocrBusy = false; return; }
-                    runOcr(bmp);
+                    try {
+                        runOcr(bmp);
+                    } catch (Throwable t) {
+                        ocrBusy = false;
+                        store.setDiag("error", stamp() + " runOcr " + t);
+                        try { bmp.recycle(); } catch (Throwable ignored) {}
+                    }
                 }
 
                 @Override public void onFailure(int errorCode) {
@@ -295,8 +325,9 @@ public class OfferService extends AccessibilityService {
                     store.setDiag("ocr", stamp() + " screenshot error " + errorCode);
                 }
             });
-        } catch (Exception ex) {
+        } catch (Throwable ex) {
             ocrBusy = false;
+            store.setDiag("error", stamp() + " screenshot " + ex);
         }
     }
 
@@ -339,7 +370,7 @@ public class OfferService extends AccessibilityService {
     private void runOcr(Bitmap full) {
         try { maskOwnViews(full); } catch (Throwable ignored) {}
         // Skip the expensive text recognition when the lower screen looks the same as last time
-        int topFp = Math.round(full.getHeight() * 0.38f);
+        int topFp = uberOverlay ? 0 : Math.round(full.getHeight() * 0.38f);
         int[] fp = fingerprint(full, topFp);
         boolean same = lastPrint != null && changed(fp, lastPrint) < 8;
         lastPrint = fp;
@@ -353,7 +384,7 @@ public class OfferService extends AccessibilityService {
         }
         skipped = 0;
         // Only the lower part of the screen: Uber's offer card (our own views are masked above).
-        int top = Math.round(full.getHeight() * 0.38f);
+        int top = uberOverlay ? 0 : Math.round(full.getHeight() * 0.38f);
         final Bitmap crop = Bitmap.createBitmap(full, 0, top, full.getWidth(), full.getHeight() - top);
         final int offsetY = top;
         if (recognizer == null) {

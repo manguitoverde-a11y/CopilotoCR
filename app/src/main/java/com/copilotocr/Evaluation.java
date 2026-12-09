@@ -148,7 +148,8 @@ public class Evaluation {
         }
         // Danger never shows the rainbow
         if (RISK_DANGER.equals(e.risk) && EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
-        if (RISK_DANGER.equals(e.risk) || (o.cash && p.avoidCash)) e.top = false;
+        // TOP never sits next to a warning: any risk (zone, Uber alert, new rider, cash) removes it
+        if (!RISK_NONE.equals(e.risk) || (o.cash && p.avoidCash)) e.top = false;
         return e;
     }
 

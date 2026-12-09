@@ -91,6 +91,9 @@ public class Store extends SQLiteOpenHelper {
     // ---------- Diagnostics (what the reader last saw) ----------
     public void setDiag(String key, String value) { prefs.edit().putString("diag:" + key, value).apply(); }
 
+    /** Written immediately: used when the app is about to crash. */
+    public void setDiagNow(String key, String value) { prefs.edit().putString("diag:" + key, value).commit(); }
+
     public String diag(String key) { return prefs.getString("diag:" + key, ""); }
 
     public boolean headingHomeNow() { return prefs.getBoolean("headingHomeNow", false); }

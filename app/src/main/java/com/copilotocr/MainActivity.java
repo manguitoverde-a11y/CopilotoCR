@@ -326,7 +326,7 @@ public class MainActivity extends Activity {
     private void exportLog() {
         String body = "Copiloto CR v" + versionName() + "\n"
                 + "connected: " + store.diag("connected") + "\nseen: " + store.diag("seen")
-                + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nraw: " + store.diag("raw") + "\nerror: " + store.diag("error")
+                + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nraw: " + store.diag("raw") + "\nerror: " + store.diag("error") + "\ncrash: " + store.diag("crash")
                 + "\n\n" + store.learningLog();
         String name = "copiloto-log-" + new SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()) + ".txt";
         try {
@@ -971,7 +971,8 @@ public class MainActivity extends Activity {
         LinearLayout dg = card(content, SURFACE, LINE);
         String[][] rows = {{"Lector conectado", store.diag("connected")}, {"Última lectura de Uber", store.diag("seen")},
                 {"Última oferta leída", store.diag("offer")}, {"Última lectura de pantalla", store.diag("ocr")},
-                {"Último texto que parecía oferta", store.diag("raw")}, {"Último error", store.diag("error")}};
+                {"Último texto que parecía oferta", store.diag("raw")}, {"Último error", store.diag("error")},
+                {"Último cierre inesperado", store.diag("crash")}};
         for (String[] r : rows) {
             text(dg, r[0], 12, SUB, REG).setPadding(0, dp(6), 0, 0);
             TextView v = text(dg, r[1].isEmpty() ? "—" : r[1], 13, TXT, Typeface.MONOSPACE);
