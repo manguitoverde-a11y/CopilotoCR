@@ -377,6 +377,30 @@ public class LogicTest {
         assertNotEquals(Evaluation.RISK_NONE, Evaluation.of(n, Profile.defaults(Profile.ELECTRIC), Collections.emptyList(), 12).risk);
     }
 
+    @Test public void routeLinesOnTheCard() {
+        assertEquals("Ulloa, Heredia", Evaluation.place("Carr. Interamericana, ULLOA - HEREDIA"));
+        assertEquals("Guarari, San Francisco, Heredia", Evaluation.place("GUARARI - SAN FRANCISCO - HEREDIA"));
+        assertEquals("Pavas, San Jose", Evaluation.place("Av. 35, PAVAS - SAN JOSE"));
+        assertEquals("Pavas, San Jose", Evaluation.place("C. Alexander Humboldt, PAVAS - SAN JOSE"));
+        assertEquals("Multiplaza Escazu, San Rafael, Escazu", Evaluation.place("MULTIPLAZA ESCAZU - SAN RAFAEL - ESCAZU"));
+        assertEquals("Escazu", Evaluation.place("ESCAZU -ESCAZU"));
+        assertEquals("León XIII, Tibás", Evaluation.place("LEÓN XIII - TIBÁS"));
+        assertEquals("San Felipe, Alajuelita", Evaluation.place("SAN FELIPE - ALAJUELITA"));
+        // Each end gets its own colour
+        Offer o = OfferParser.parse(Arrays.asList("UberX", "5.514 CRC", "* 4,93 (1175) +1.450,00 CRC incluido",
+                "A 3 min (1.6 km) de distancia", "Carr. Interamericana, ULLOA - HEREDIA", "Viaje: 34 min (9.0 km)",
+                "GUARARI - SAN FRANCISCO - HEREDIA"));
+        Evaluation e = Evaluation.of(o, Profile.defaults(Profile.ELECTRIC), Presets.gam(), 16, false, 350);
+        assertEquals(Evaluation.RISK_NONE, e.pickupLevel);
+        assertEquals(Evaluation.RISK_CAUTION, e.dropoffLevel);
+        assertFalse(e.checkDestination);                         // it already has a warning
+        // Same pay to an unflagged place: "verifica el destino"
+        o.dropoffLoc = "SAN PABLO - HEREDIA";
+        Evaluation c = Evaluation.of(o, Profile.defaults(Profile.ELECTRIC), Presets.gam(), 16, false, 350);
+        assertTrue(c.checkDestination);                           // ₡520/km vs ₡455 threshold
+        assertFalse(Evaluation.of(offer(2400, 20, 8, 0), Profile.defaults(Profile.ELECTRIC), null, 16, false, 350).checkDestination);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

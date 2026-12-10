@@ -715,6 +715,7 @@ public class OfferService extends AccessibilityService {
                 l.setPadding(dp(32), dp(4), 0, 0);
                 inner.addView(l);
             }
+            routeBlock(inner, e, true);
         } else {
             inner.setBackground(shape(excellent ? 0xFF0E1013 : GLASS, excellent ? 18 : 20));
             if (homeMode) {
@@ -752,6 +753,17 @@ public class OfferService extends AccessibilityService {
                 right.addView(text(side, 13, c, false));
             }
             inner.addView(goalBar(e, excellent, homeMode ? MINT : accent));
+            routeBlock(inner, e, false);
+            if (e.checkDestination) {
+                LinearLayout cd = new LinearLayout(this);
+                cd.setGravity(Gravity.CENTER_VERTICAL);
+                cd.setPadding(0, dp(8), 0, 0);
+                cd.addView(icon(R.drawable.ic_info, AMBER, 14));
+                TextView ct = text(I18n.t(e.lang, "check_dest"), 13, AMBER, true);
+                ct.setPadding(dp(6), 0, 0, 0);
+                cd.addView(ct);
+                inner.addView(cd);
+            }
             // Rider line
             boolean riderFlag = Evaluation.RISK_CAUTION.equals(e.risk);
             LinearLayout rider = new LinearLayout(this);
@@ -836,6 +848,55 @@ public class OfferService extends AccessibilityService {
         lp.x = dp(6);
         lp.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.24f);
         try { wm.addView(box, lp); bubble = box; bubbleIcon = iv; bubbleColor = color; } catch (Exception ignored) {}
+    }
+
+    /**
+     * Where the trip starts and ends, in bold so it reads at a glance. A flagged end is amber (caution) or red
+     * (danger) with an alert icon; on the red card everything is white.
+     */
+    private void routeBlock(LinearLayout inner, Evaluation e, boolean onRed) {
+        Offer o = e.offer;
+        String from = Evaluation.place(o.pickupLoc), to = Evaluation.place(o.dropoffLoc);
+        if (from.isEmpty() && to.isEmpty()) return;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, dp(12), 0, 0);
+        if (!from.isEmpty()) box.addView(routeLine(from, o.pickupMin > 0 ? o.pickupMin + " min" : "", e.pickupLevel, false, onRed));
+        if (!to.isEmpty()) box.addView(routeLine(to, o.tripMin > 0 ? o.tripMin + " min" : "", e.dropoffLevel, true, onRed));
+        inner.addView(box);
+    }
+
+    private View routeLine(String place, String time, String level, boolean dropoff, boolean onRed) {
+        boolean flagged = !Evaluation.RISK_NONE.equals(level);
+        int color = onRed ? Color.WHITE : Evaluation.RISK_DANGER.equals(level) ? ROSE : flagged ? AMBER : TXT;
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(3), 0, dp(3));
+        if (flagged) {
+            r.addView(icon(R.drawable.ic_alert, color, 16));
+        } else {
+            // Pickup: hollow dot. Destination: solid square, like Uber's own route line
+            View mark = new View(this);
+            GradientDrawable g = new GradientDrawable();
+            if (dropoff) { g.setColor(SUB); g.setCornerRadius(dp(2)); }
+            else { g.setColor(0x00000000); g.setStroke(dp(2), SUB); g.setCornerRadius(dp(5)); }
+            mark.setBackground(g);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(10), dp(10));
+            mp.leftMargin = dp(3);
+            mp.rightMargin = dp(3);
+            r.addView(mark, mp);
+        }
+        TextView t = text((dropoff ? "→ " : "") + place, 15, color, true);
+        t.setPadding(dp(8), 0, dp(8), 0);
+        t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!time.isEmpty()) {
+            TextView tm = text(time, 12, onRed ? Color.WHITE : SUB, false);
+            if (onRed) tm.setAlpha(0.8f);
+            r.addView(tm);
+        }
+        return r;
     }
 
     /** Gold "TOP" tag: a good deal by market standards, whatever the driver's settings. */

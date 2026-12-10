@@ -20,6 +20,10 @@ public class Evaluation {
     public boolean headingHome;
     /** Good deal by market standards (₡ per km), whatever the driver's settings. */
     public boolean top;
+    /** Risk of each end of the trip, for colouring the pickup and destination lines on the card. */
+    public String pickupLevel = RISK_NONE, dropoffLevel = RISK_NONE;
+    /** Pays far above normal to a place with no warning: worth a second look at the destination. */
+    public boolean checkDestination;
     public double farePerKm, topPerKm = Market.RESEARCH_TOP_PER_KM;
     /** Km closer to home (+) or further (−) after this trip; null = unknown. Filled in later by geocoding. */
     public Double homeDeltaKm;
@@ -112,15 +116,16 @@ public class Evaluation {
         }
 
         // Uber's own alert zones (most precise signal)
-        if (o.uberAlertPickup) e.uberAlert(e.t("side_pickup"));
-        if (o.uberAlertDropoff) e.uberAlert(e.t("side_dropoff"));
+        if (o.uberAlertPickup) { e.uberAlert(e.t("side_pickup")); e.pickupLevel = RISK_DANGER; }
+        if (o.uberAlertDropoff) { e.uberAlert(e.t("side_dropoff")); e.dropoffLevel = RISK_DANGER; }
 
         // The driver's own zones
         if (zones != null) {
             for (Zone z : zones) {
                 if (!z.activeAt(hour)) continue;
-                if (z.appliesTo(Zone.PICKUP) && z.matches(o.pickupLoc)) e.addZone(z, e.t("side_pickup"));
-                if (z.appliesTo(Zone.DROPOFF) && z.matches(o.dropoffLoc)) e.addZone(z, e.t("side_dropoff"));
+                String lvl = Zone.DANGER.equals(z.level) ? RISK_DANGER : RISK_CAUTION;
+                if (z.appliesTo(Zone.PICKUP) && z.matches(o.pickupLoc)) { e.addZone(z, e.t("side_pickup")); e.pickupLevel = worse(e.pickupLevel, lvl); }
+                if (z.appliesTo(Zone.DROPOFF) && z.matches(o.dropoffLoc)) { e.addZone(z, e.t("side_dropoff")); e.dropoffLevel = worse(e.dropoffLevel, lvl); }
             }
         }
         // Rider signals
@@ -153,7 +158,52 @@ public class Evaluation {
             e.top = false;
             if (EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
         }
+        // Unusually high pay often means other drivers keep declining that destination
+        e.checkDestination = !warned && e.farePerKm >= topPerKm * 1.3;
         return e;
+    }
+
+    private static String worse(String a, String b) {
+        if (RISK_DANGER.equals(a) || RISK_DANGER.equals(b)) return RISK_DANGER;
+        if (RISK_CAUTION.equals(a) || RISK_CAUTION.equals(b)) return RISK_CAUTION;
+        return RISK_NONE;
+    }
+
+    private static final java.util.regex.Pattern STREET = java.util.regex.Pattern.compile(
+            "(?i)^(calle|c\\.|av\\.?|avenida|carr\\.?|carretera|ruta|autopista|diagonal|paseo|bulevar|blvd|boulevard)(\\s|$).*|.*\\d.*");
+    private static final java.util.Set<String> SMALL = new java.util.HashSet<>(java.util.Arrays.asList("de", "del", "la", "las", "los", "el", "y"));
+
+    /** "Carr. Interamericana, ULLOA - HEREDIA" → "Ulloa, Heredia"; "GUARARI - SAN FRANCISCO - HEREDIA" → "Guarari, San Francisco, Heredia". */
+    public static String place(String loc) {
+        if (loc == null || loc.trim().isEmpty()) return "";
+        List<String> seg = new java.util.ArrayList<>();
+        for (String s : loc.split("\\s*[-,/·]\\s*")) {
+            s = s.trim();
+            if (!s.isEmpty()) seg.add(s);
+        }
+        // Street names say little at a glance; keep district/canton (but never drop everything)
+        List<String> kept = new java.util.ArrayList<>();
+        for (String s : seg) if (!STREET.matcher(s).matches()) kept.add(s);
+        if (kept.isEmpty()) kept = seg;
+        List<String> out = new java.util.ArrayList<>();
+        for (String s : kept) {
+            String tc = title(s);
+            if (out.isEmpty() || !out.get(out.size() - 1).equalsIgnoreCase(tc)) out.add(tc); // "Escazu, Escazu" → once
+        }
+        while (out.size() > 3) out.remove(0);
+        return String.join(", ", out);
+    }
+
+    private static String title(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String w : s.toLowerCase(Locale.ROOT).split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            if (b.length() > 0 && SMALL.contains(w)) b.append(w);
+            else if (w.matches("[ivx]+")) b.append(w.toUpperCase(Locale.ROOT)); // León XIII
+            else b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return b.toString();
     }
 
     private void note(String n) {

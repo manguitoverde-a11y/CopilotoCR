@@ -395,6 +395,8 @@ public final class I18n {
         put("update_check", "Buscar actualizaciones", "Check for updates", "Procurar atualizações");
         put("update_none", "Ya tienes la última versión", "You have the latest version", "Você já tem a última versão");
         put("update_error", "No se pudo descargar. Revisa tu conexión e inténtalo de nuevo.", "Couldn't download. Check your connection and try again.", "Não foi possível baixar. Verifique a conexão e tente de novo.");
+        put("check_dest", "Paga muy por encima de lo normal: verifica el destino", "Pays far above normal: double-check the destination", "Paga muito acima do normal: confira o destino");
+        put("guide_route", "Recogida y destino en negrita. En ámbar o rojo, con ⚠, si es zona de riesgo.", "Pickup and destination in bold. Amber or red, with ⚠, if it's a risk zone.", "Busca e destino em negrito. Em âmbar ou vermelho, com ⚠, se for zona de risco.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

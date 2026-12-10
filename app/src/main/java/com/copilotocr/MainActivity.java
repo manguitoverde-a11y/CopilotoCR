@@ -1410,6 +1410,7 @@ public class MainActivity extends Activity {
         TextView tt = text(tr, t("guide_top"), 14, SUB, REG);
         tt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         guideRow(ex, "30 min", t("guide_time"));
+        guideRow(ex, "→", t("guide_route"));
 
         // Colours
         caps(content, t("colors")).setPadding(dp(4), dp(22), 0, 0);
