@@ -336,9 +336,9 @@ public final class I18n {
                 "Daily goal ₡30,000 with 10%: a trip that leaves you ₡3,000 or more and beats your hourly goal shows rainbow.",
                 "Meta do dia ₡30.000 com 10%: uma viagem que deixa ₡3.000 ou mais e passa da meta por hora sai em arco-íris.");
         put("h_top_t", "TOP", "TOP", "TOP");
-        put("h_top", "Un buen pago por km para Costa Rica, sin importar tus ajustes. Empieza en ₡350/km y, tras 100 ofertas, aprende tu mejor 10% por hora del día.",
-                "Good pay per km for Costa Rica, whatever your settings. Starts at ₡350/km and, after 100 offers, learns your best 10% by time of day.",
-                "Bom pagamento por km na Costa Rica, independente dos ajustes. Começa em ₡350/km e, após 100 ofertas, aprende seus melhores 10% por horário.");
+        put("h_top", "Un buen pago por km para Costa Rica, sin importar tus ajustes. Empieza en ₡350/km y, tras 100 ofertas, aprende tu mejor 10% por hora del día. Nunca aparece con efectivo, zonas de riesgo ni ninguna otra advertencia.",
+                "Good pay per km for Costa Rica, whatever your settings. Starts at ₡350/km and, after 100 offers, learns your best 10% by time of day. Never shown with cash, risk zones or any other warning.",
+                "Bom pagamento por km na Costa Rica, independente dos ajustes. Começa em ₡350/km e, após 100 ofertas, aprende seus melhores 10% por horário. Nunca aparece com dinheiro, zonas de risco nem outro aviso.");
         put("h_cash_t", "Evitar efectivo", "Avoid cash", "Evitar dinheiro");
         put("h_cash", "Los viajes en efectivo salen en tarjeta roja, paguen lo que paguen.", "Cash trips show as a red card, whatever they pay.", "Viagens em dinheiro saem em cartão vermelho, paguem o que pagarem.");
         put("h_trips_t", "Pasajero nuevo", "New rider", "Passageiro novo");

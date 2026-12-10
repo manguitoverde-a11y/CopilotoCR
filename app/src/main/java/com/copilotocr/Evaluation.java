@@ -146,10 +146,13 @@ public class Evaluation {
         } else if (o.cash) {
             e.note(e.t("cash_note"));
         }
-        // Danger never shows the rainbow
-        if (RISK_DANGER.equals(e.risk) && EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
-        // TOP never sits next to a warning: any risk (zone, Uber alert, new rider, cash) removes it
-        if (!RISK_NONE.equals(e.risk) || (o.cash && p.avoidCash)) e.top = false;
+        // Rule with no exceptions: a warning always wins. Any risk (your zones, Uber's alert zones, new rider,
+        // low rating) or any cash trip — even with "avoid cash" off — means no TOP and no rainbow, whatever it pays.
+        boolean warned = !RISK_NONE.equals(e.risk) || o.cash;
+        if (warned) {
+            e.top = false;
+            if (EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
+        }
         return e;
     }
 

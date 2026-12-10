@@ -316,6 +316,33 @@ public class LogicTest {
         assertFalse(e.top);
     }
 
+    @Test public void warningsAlwaysBeatTopAndRainbow() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.targetPerHour = 3000;
+        Offer great = offer(6000, 20, 10, 0);                 // ₡600/km, way above goal: TOP + rainbow on its own
+        great.pickupLoc = "PAVAS - SAN JOSE"; great.dropoffLoc = "SAN RAFAEL - ESCAZU";
+        Evaluation clean = Evaluation.of(great, p, Collections.emptyList(), 10, false, 350);
+        assertTrue(clean.top);
+        assertEquals(Evaluation.EXCELLENT, clean.verdict);
+        // Suggested zone by day (caution only): no TOP, no rainbow
+        Evaluation zone = Evaluation.of(great, p, Presets.gam(), 10, false, 350);
+        assertFalse(zone.top);
+        assertNotEquals(Evaluation.EXCELLENT, zone.verdict);
+        // New rider: same
+        Offer rider = offer(6000, 20, 10, 0);
+        rider.riderTrips = 2;
+        Evaluation r = Evaluation.of(rider, p, Collections.emptyList(), 10, false, 350);
+        assertFalse(r.top);
+        assertNotEquals(Evaluation.EXCELLENT, r.verdict);
+        // Cash, even with "avoid cash" switched off
+        p.avoidCash = false;
+        Offer cash = offer(6000, 20, 10, 0);
+        cash.cash = true;
+        Evaluation c = Evaluation.of(cash, p, Collections.emptyList(), 10, false, 350);
+        assertFalse(c.top);
+        assertNotEquals(Evaluation.EXCELLENT, c.verdict);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;
