@@ -1293,10 +1293,12 @@ public class MainActivity extends Activity {
         ll.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         helpButton(lh, "homeplace");
         EditText homeTerms = input(draft.homeTerms, CAPS);
-        homeTerms.setHint("ALAJUELA - ALAJUELA");
+        homeTerms.setHint("ALAJUELA");
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         hp.rightMargin = dp(8);
         c.addView(homeTerms, hp);
+        note(c, t("place_type_hint")).setPadding(0, dp(8), dp(8), 0);
+        attachSuggest(c, homeTerms);
 
         LinearLayout a = card(content, SURFACE, LINE);
         a.setPadding(dp(16), dp(4), dp(8), dp(4));
@@ -1309,7 +1311,7 @@ public class MainActivity extends Activity {
         note(content, t("no_limit")).setPadding(dp(4), dp(8), 0, 0);
 
         primary(content, t("save"), v -> {
-            draft.homeTerms = homeTerms.getText().toString().trim();
+            draft.homeTerms = Places.normalize(homeTerms.getText().toString(), store.recentPlaces(80));
             int h = (int) val(after, -1);
             draft.headingHomeAfter = h >= 0 && h <= 23 && !after.getText().toString().trim().isEmpty() ? h : -1;
             draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
@@ -1561,7 +1563,8 @@ public class MainActivity extends Activity {
         f.setOrientation(LinearLayout.VERTICAL);
         f.setPadding(dp(22), dp(4), dp(22), dp(8));
         EditText terms = field(f, t("zone_place"), z.terms, CAPS);
-        terms.setHint("PUEBLO NUEVO - ALAJUELA - ALAJUELA");
+        terms.setHint("HATILLO");
+        attachSuggest(f, terms);
         EditText name = field(f, t("zone_name"), z.label, PLAIN);
         segmented(f, new String[]{t("level_danger"), t("level_caution")}, level[0], i -> level[0] = i);
         segmented(f, new String[]{t("side_both"), t("side_pickup_only"), t("side_dropoff_only")}, side[0], i -> side[0] = i);
@@ -1573,7 +1576,7 @@ public class MainActivity extends Activity {
         sv.addView(f);
         AlertDialog.Builder b = dialog().setTitle(t(index >= 0 ? "zone_edit" : "zone_new")).setView(sv)
                 .setPositiveButton(t("save"), (d, w) -> {
-                    z.terms = terms.getText().toString().trim();
+                    z.terms = Places.normalize(terms.getText().toString(), store.recentPlaces(80));
                     if (z.terms.isEmpty()) { toast(t("need_terms")); return; }
                     z.label = name.getText().toString().trim();
                     if (z.label.isEmpty()) z.label = z.terms;
@@ -1595,6 +1598,44 @@ public class MainActivity extends Activity {
             show(ZONES);
         });
         b.show();
+    }
+
+    /**
+     * Suggestions under a place field: type "san raf" and pick "SAN RAFAEL - ALAJUELA". Places Uber has shown
+     * this phone come first, then official districts and cantons. The pick replaces the entry being typed.
+     */
+    private void attachSuggest(LinearLayout parent, EditText field) {
+        final List<String> uber = store.recentPlaces(80);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                box.removeAllViews();
+                String s = e.toString();
+                int cut = s.lastIndexOf(',');
+                String token = s.substring(cut + 1).trim();
+                for (Places.Suggestion g : Places.suggest(token, uber, 5)) {
+                    LinearLayout r = hrow(box);
+                    r.setPadding(dp(4), dp(10), dp(4), dp(10));
+                    r.setMinimumHeight(dp(44));
+                    icon(r, R.drawable.ic_pin, ACCENT, 16);
+                    LinearLayout col = new LinearLayout(MainActivity.this);
+                    col.setOrientation(LinearLayout.VERTICAL);
+                    col.setPadding(dp(10), 0, 0, 0);
+                    r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    text(col, g.entry, 14, TXT, MED);
+                    text(col, g.label, 12, SUB, REG);
+                    r.setOnClickListener(v -> {
+                        String head = cut >= 0 ? s.substring(0, cut + 1) + " " : "";
+                        field.setText(head + g.entry + ", ");
+                        field.setSelection(field.length());
+                    });
+                }
+            }
+        });
     }
 
     // ===================== WHERE IT PAYS BEST =====================

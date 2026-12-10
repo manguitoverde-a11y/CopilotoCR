@@ -485,6 +485,37 @@ public class LogicTest {
         assertEquals(Evaluation.EXCELLENT, Evaluation.of(o, p, null, 10).verdict);
     }
 
+    @Test public void placesNormalizeToUbersForm() {
+        List<String> uber = Arrays.asList("Calle 5, CANOAS - ALAJUELA - ALAJUELA", "Av. 35, PAVAS - SAN JOSE");
+        assertEquals("ALAJUELA, CANOAS - * - ALAJUELA", Places.normalize("ALAJUELA, CANOAS", uber));
+        assertEquals("HATILLO - SAN JOSE", Places.normalize("hatillo", uber));       // district unique in the GAM
+        assertEquals("SAN RAFAEL", Places.normalize("San Rafael", uber));           // a canton (Heredia) stays
+        assertEquals("ULLOA - HEREDIA", Places.normalize("Ulloa", null));
+        assertEquals("LEON XIII - TIBAS", Places.normalize("León XIII", null));
+        assertEquals("PAVAS - SAN JOSE", Places.normalize("pavas - san jose", null));
+        // What the zone would then match
+        assertTrue(Zone.matchesAny(Places.normalize("ALAJUELA, CANOAS", uber), "CANOAS - ALAJUELA - ALAJUELA"));
+        // Suggestions: Uber's own first, then official
+        List<Places.Suggestion> g = Places.suggest("cano", uber, 5);
+        assertEquals("CANOAS - ALAJUELA - ALAJUELA", g.get(0).entry);
+        List<Places.Suggestion> sr = Places.suggest("san raf", null, 10);
+        boolean alajuela = false;
+        for (Places.Suggestion x : sr) alajuela |= x.entry.equals("SAN RAFAEL - ALAJUELA");
+        assertTrue(alajuela);
+    }
+
+    @Test public void newRiderAtNightIsRed() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        Offer o = offer(3000, 20, 8, 0);
+        o.riderTrips = 2;
+        o.pickupLoc = "SAN PABLO - HEREDIA"; o.dropoffLoc = "SANTO DOMINGO - HEREDIA";
+        assertEquals(Evaluation.RISK_CAUTION, Evaluation.of(o, p, Collections.emptyList(), 14).risk);
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.emptyList(), 22).risk);
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.emptyList(), 3).risk);
+        o.riderTrips = 500;
+        assertEquals(Evaluation.RISK_NONE, Evaluation.of(o, p, Collections.emptyList(), 22).risk);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

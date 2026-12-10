@@ -141,8 +141,11 @@ public class Evaluation {
         if (fewTrips) {
             e.riskLines.add(o.riderTrips == 0 ? e.t("new_rider") : e.t("few_trips", o.riderTrips));
             e.warnings.add(e.t("v_few"));
-            if (!RISK_NONE.equals(e.risk)) e.risk = RISK_DANGER; // new rider + risk zone = strongest warning
+            boolean night = hour >= 20 || hour < 5;
+            // New rider + risk zone, or new rider at night = strongest warning
+            if (!RISK_NONE.equals(e.risk) || night) e.risk = RISK_DANGER;
             else e.risk = RISK_CAUTION;
+            if (night && RISK_NONE.equals(e.pickupLevel)) e.riskLines.add(e.t("new_rider_night"));
         }
         if (o.rating > 0 && o.rating < p.minRating) {
             e.riskLines.add(e.t("low_rating", String.format(Locale.US, "%.2f", o.rating)));

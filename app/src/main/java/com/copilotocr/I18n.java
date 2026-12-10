@@ -412,6 +412,10 @@ public final class I18n {
                 "Pickup + trip, the whole time the offer takes. Over this, the card shows light red and says why. 0 = no limit.",
                 "Busca + viagem, o tempo todo que a oferta leva. Acima disto, o cartão sai em vermelho claro e diz por quê. 0 = sem limite.");
         put("h_maxtime_ex", "Con 40 min: una oferta de 12 min de recogida + 34 de viaje (46 min) sale marcada.", "With 40 min: an offer with 12 min to pickup + 34 min trip (46 min) is flagged.", "Com 40 min: uma oferta de 12 min de busca + 34 de viagem (46 min) sai marcada.");
+        put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
+                "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
+                "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("new_rider_night", "Pasajero nuevo de noche", "New rider at night", "Passageiro novo à noite");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",
