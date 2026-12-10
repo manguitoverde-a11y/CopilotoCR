@@ -143,7 +143,21 @@ public final class OfferParser {
             }
 
             Matcher m = BOOST.matcher(line);
-            if (m.find()) { o.boost = Text.money(m.group(1)); continue; }
+            if (m.find()) {
+                o.boost = Text.money(m.group(1));
+                // Uber puts the rating chip and the surge chip side by side: the reader may return them as one
+                // line ("* 4,93 (1175) +1.450,00 CRC incluido"). Keep reading what's left for the rating.
+                line = (line.substring(0, m.start()) + " " + line.substring(m.end())).trim();
+                low = line.toLowerCase(Locale.ROOT);
+                if (line.isEmpty() || line.startsWith("+")) continue;
+                m = RATING.matcher(line);
+                if (o.rating == 0 && m.find()) {
+                    o.rating = Text.num(m.group(1));
+                    o.riderTrips = (int) Text.money(m.group(2));
+                }
+                if (CASH.matcher(line).find()) o.cash = true;
+                continue;
+            }
 
             if (!line.startsWith("+")) {
                 m = FARE_CRC.matcher(line);

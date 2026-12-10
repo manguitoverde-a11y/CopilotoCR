@@ -343,6 +343,40 @@ public class LogicTest {
         assertNotEquals(Evaluation.EXCELLENT, c.verdict);
     }
 
+    @Test public void realGuarariOfferIsWarned() {
+        // Real card 09/12 16:38: TOP + rainbow shown for a drop-off in Guararí (a suggested zone)
+        Offer o = OfferParser.parse(Arrays.asList("UberX", "5.514 CRC", "* 4,93 (1175)", "+1.450,00 CRC incluido",
+                "A 3 min (1.6 km) de distancia", "Carr. Interamericana, ULLOA - HEREDIA", "Viaje: 34 min (9.0 km)",
+                "GUARARI - SAN FRANCISCO - HEREDIA", "Viaje largo (35+ min)", "Me interesa"));
+        assertNotNull(o);
+        assertTrue(OfferParser.consistent(o));
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.energyPrice = 350; p.maintPerKm = 35;
+        Evaluation e = Evaluation.of(o, p, Presets.gam(), 16, false, 350);
+        assertEquals(4572, e.net, 2);
+        assertEquals(4.93, o.rating, 0.001);
+        assertEquals(1175, o.riderTrips);
+        assertFalse(e.riderLine().isEmpty());
+        assertNotEquals(Evaluation.RISK_NONE, e.risk);
+        assertFalse(e.top);
+        assertNotEquals(Evaluation.EXCELLENT, e.verdict);
+    }
+
+    @Test public void ratingNextToSurgeOnOneLine() {
+        for (String line : new String[]{"* 4,93 (1175) +1.450,00 CRC incluido", "+1.450,00 CRC incluido * 4,93 (1175)"}) {
+            Offer o = OfferParser.parse(Arrays.asList("UberX", "5.514 CRC", line, "A 3 min (1.6 km) de distancia",
+                    "Carr. Interamericana, ULLOA - HEREDIA", "Viaje: 34 min (9.0 km)", "GUARARI - SAN FRANCISCO - HEREDIA"));
+            assertEquals(1450, o.boost, 0.01);
+            assertEquals(4.93, o.rating, 0.001);
+            assertEquals(1175, o.riderTrips);
+        }
+        // A brand-new rider next to a surge must still be flagged
+        Offer n = OfferParser.parse(Arrays.asList("UberX", "5.514 CRC", "* 5,00 (2) +1.450,00 CRC incluido", "A 3 min (1.6 km) de distancia",
+                "ULLOA - HEREDIA", "Viaje: 34 min (9.0 km)", "SAN PABLO - HEREDIA"));
+        assertEquals(2, n.riderTrips);
+        assertNotEquals(Evaluation.RISK_NONE, Evaluation.of(n, Profile.defaults(Profile.ELECTRIC), Collections.emptyList(), 12).risk);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;
