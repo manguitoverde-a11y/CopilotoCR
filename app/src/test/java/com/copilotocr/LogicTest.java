@@ -401,6 +401,51 @@ public class LogicTest {
         assertFalse(Evaluation.of(offer(2400, 20, 8, 0), Profile.defaults(Profile.ELECTRIC), null, 16, false, 350).checkDestination);
     }
 
+    @Test public void readsUbersEarningsHistory() {
+        // Real "Historial de ganancias" screen from the log, 09/12
+        String T = "com.ubercab.driver:id/ub__styled_icon_link_title", S = "com.ubercab.driver:id/ub__styled_icon_link_subtitle",
+                H = "com.ubercab.driver:id/ub__styled_icon_link_tertiary_title", D = "com.ubercab.driver:id/ub__styled_text",
+                B = "com.ubercab.driver:id/ub_badge_text_view";
+        List<String[]> rows = Arrays.asList(
+                new String[]{"", "Historial de ganancias"},
+                new String[]{"com.ubercab.driver:id/pill_button", "Viajes"},
+                new String[]{D, "mar, 8 de dic"},
+                new String[]{T, "2.605,42 CRC"}, new String[]{B, "Se volvió a calcular"},
+                new String[]{S, "\u2068Tarifa de prioridad de Uber\u2069 · \u206823 min 6 seg\u2069 · \u20688.77 km\u2069"},
+                new String[]{H, "17:46"},
+                new String[]{T, "1.680,58 CRC"}, new String[]{S, "\u2068Uber X\u2069 · \u20686 min 15 seg\u2069 · \u20681.49 km\u2069"}, new String[]{H, "17:27"},
+                new String[]{D, "lun, 7 de dic"},
+                new String[]{T, "0,00 CRC"}, new String[]{S, "\u2068Uber X\u2069 · \u2068El usuario canceló\u2069"}, new String[]{H, "18:11"},
+                new String[]{T, "5.836,47 CRC"}, new String[]{S, "\u2068Uber X\u2069 · \u206847 min 53 seg\u2069 · \u206814.93 km\u2069"}, new String[]{H, "16:46"});
+        assertTrue(Trips.isHistory(Arrays.asList("Historial de ganancias")));
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        now.set(2026, java.util.Calendar.DECEMBER, 9, 22, 38, 0);
+        List<Trips.Trip> t = Trips.parse(rows, now.getTimeInMillis());
+        assertEquals(4, t.size());
+        Trips.Trip a = t.get(0);
+        assertEquals(2605.42, a.amount, 0.001);
+        assertEquals("Tarifa de prioridad de Uber", a.product);
+        assertEquals(23 * 60 + 6, a.seconds);
+        assertEquals(8.77, a.km, 0.001);
+        assertEquals("Se volvió a calcular", a.note);
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(a.ts);
+        assertEquals(8, c.get(java.util.Calendar.DAY_OF_MONTH));
+        assertEquals(java.util.Calendar.DECEMBER, c.get(java.util.Calendar.MONTH));
+        assertEquals(17, c.get(java.util.Calendar.HOUR_OF_DAY));
+        assertEquals(46, c.get(java.util.Calendar.MINUTE));
+        assertTrue(t.get(2).cancelled);
+        assertEquals("El usuario canceló", t.get(2).note);
+        assertFalse(t.get(3).cancelled);
+        assertEquals(14.93, t.get(3).km, 0.001);
+        // An offer accepted at 17:20 was really driven (trip started 17:27); one at 18:05 was cancelled (18:11)
+        assertNotNull(Trips.match(t.get(1).ts - 7 * 60_000L, t));
+        Trips.Trip m = Trips.match(t.get(2).ts - 6 * 60_000L, t);
+        assertTrue(m.cancelled);
+        // Nothing within 25 min: never driven
+        assertNull(Trips.match(t.get(0).ts + 3 * 3600_000L, t));
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

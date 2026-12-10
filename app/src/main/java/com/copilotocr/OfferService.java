@@ -100,7 +100,8 @@ public class OfferService extends AccessibilityService {
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
                 boolean onUber = (pm == null || pm.isInteractive()) && uberOnScreen();
                 updateBubble(onUber);
-                if (onUber && !uberOffline) requestOcr(SystemClock.uptimeMillis());
+                boolean onHistory = SystemClock.uptimeMillis() - lastHistoryAt < 3000;
+                if (onUber && !uberOffline && !onHistory) requestOcr(SystemClock.uptimeMillis());
             } catch (Throwable ignored) {}
             handler.postDelayed(this, 1500);
         }
@@ -208,6 +209,13 @@ public class OfferService extends AccessibilityService {
 
         List<String> texts = new ArrayList<>();
         for (Item it : items) texts.add(it.text);
+
+        // Uber's earnings history is readable as normal text: the real record of trips and cancellations
+        if (Trips.isHistory(texts)) {
+            lastHistoryAt = now;
+            readHistory(items, now);
+            return; // no screenshot needed on this screen
+        }
         Offer offer = OfferParser.parse(texts);
 
         if (offer == null) {
@@ -484,6 +492,27 @@ public class OfferService extends AccessibilityService {
     private int lastUnreadHash;
 
     /** Learning mode: also save Uber screens that look like an offer but could not be read, to fix the reader. */
+    private long lastHistoryAt, lastHistoryRead;
+    private int historyPillDay = -1;
+
+    private void readHistory(List<Item> items, long now) {
+        if (now - lastHistoryRead < 1500) return;
+        lastHistoryRead = now;
+        List<String[]> rows = new ArrayList<>();
+        for (Item it : items) rows.add(new String[]{it.id, it.text});
+        List<Trips.Trip> trips = Trips.parse(rows, System.currentTimeMillis());
+        if (trips.isEmpty()) return;
+        int fixed = store.saveTrips(trips);
+        int done = 0, cancelled = 0;
+        for (Trips.Trip t : trips) if (t.cancelled) cancelled++; else done++;
+        store.setDiag("history", stamp() + " · " + done + " viajes, " + cancelled + " cancelados · " + fixed + " corregidos");
+        int today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
+        if (historyPillDay != today) {
+            historyPillDay = today;
+            showPill(I18n.t(store.lang(), "history_read"), false);
+        }
+    }
+
     private void logUnreadScreen(List<Item> items, List<String> texts, long now) {
         if (now - lastUnreadLog < 4000) return;
         String all = String.join(" ", texts);

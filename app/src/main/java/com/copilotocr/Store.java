@@ -23,7 +23,7 @@ public class Store extends SQLiteOpenHelper {
     private final Context appContext;
 
     public Store(Context c) {
-        super(c.getApplicationContext(), "copiloto.db", null, 3);
+        super(c.getApplicationContext(), "copiloto.db", null, 4);
         appContext = c.getApplicationContext();
         prefs = c.getApplicationContext().getSharedPreferences("copiloto", Context.MODE_PRIVATE);
     }
@@ -33,6 +33,13 @@ public class Store extends SQLiteOpenHelper {
                 + "total_min INTEGER, total_km REAL, pickup_km REAL, trip_km REAL, rating REAL, rider_trips INTEGER, "
                 + "pickup_loc TEXT, dropoff_loc TEXT, net REAL, net_per_hour REAL, verdict TEXT, risk TEXT, risk_text TEXT, accepted INTEGER DEFAULT 0)");
         createDays(db);
+        createTrips(db);
+    }
+
+    /** Real trips, as Uber's "Historial de ganancias" lists them. */
+    private static void createTrips(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS trips (k TEXT PRIMARY KEY, ts INTEGER, amount REAL, product TEXT, "
+                + "seconds INTEGER, km REAL, cancelled INTEGER, note TEXT)");
     }
 
     private static void createDays(SQLiteDatabase db) {
@@ -42,6 +49,7 @@ public class Store extends SQLiteOpenHelper {
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
         if (o < 2) db.execSQL("ALTER TABLE offers ADD COLUMN accepted INTEGER DEFAULT 0");
         if (o < 3) createDays(db);
+        if (o < 4) createTrips(db);
     }
 
     // ---------- Profile ----------
@@ -264,6 +272,44 @@ public class Store extends SQLiteOpenHelper {
         }
     }
 
+    /** Saves trips read from Uber's earnings history and fixes "accepted" offers that were never driven. */
+    public synchronized int saveTrips(List<Trips.Trip> seen) {
+        if (seen.isEmpty()) return 0;
+        SQLiteDatabase db = getWritableDatabase();
+        long min = Long.MAX_VALUE, max = 0;
+        for (Trips.Trip t : seen) {
+            db.execSQL("INSERT OR REPLACE INTO trips (k, ts, amount, product, seconds, km, cancelled, note) VALUES (?,?,?,?,?,?,?,?)",
+                    new Object[]{t.key(), t.ts, t.amount, t.product, t.seconds, t.km, t.cancelled ? 1 : 0, t.note});
+            min = Math.min(min, t.ts);
+            max = Math.max(max, t.ts);
+        }
+        // Only offers inside the stretch of history that was on screen can be judged
+        List<Trips.Trip> known = trips(min - 30 * 60_000L, max + 30 * 60_000L);
+        int fixed = 0;
+        try (Cursor c = db.rawQuery("SELECT id, ts FROM offers WHERE accepted = 1 AND ts >= ? AND ts <= ?",
+                new String[]{String.valueOf(min - 5 * 60_000L), String.valueOf(max)})) {
+            while (c.moveToNext()) {
+                Trips.Trip m = Trips.match(c.getLong(1), known);
+                if (m == null || m.cancelled) { markAccepted(c.getLong(0), false); fixed++; }
+            }
+        }
+        return fixed;
+    }
+
+    public List<Trips.Trip> trips(long from, long to) {
+        List<Trips.Trip> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT ts, amount, product, seconds, km, cancelled, note FROM trips "
+                + "WHERE ts >= ? AND ts < ? ORDER BY ts", new String[]{String.valueOf(from), String.valueOf(to)})) {
+            while (c.moveToNext()) {
+                Trips.Trip t = new Trips.Trip();
+                t.ts = c.getLong(0); t.amount = c.getDouble(1); t.product = c.getString(2);
+                t.seconds = c.getInt(3); t.km = c.getDouble(4); t.cancelled = c.getInt(5) == 1; t.note = c.getString(6);
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
     /** The last n days, oldest first, today last (open session included). */
     public List<Days.Day> days(int n) {
         List<Days.Day> out = new ArrayList<>();
@@ -280,6 +326,31 @@ public class Store extends SQLiteOpenHelper {
             try (Cursor c = db.rawQuery("SELECT COUNT(*), COALESCE(SUM(fare),0), COALESCE(SUM(fare - net),0), COALESCE(MAX(net),0) "
                     + "FROM offers WHERE accepted = 1 AND ts >= ? AND ts < ?", new String[]{String.valueOf(start), String.valueOf(end)})) {
                 if (c.moveToFirst()) { d.trips = c.getInt(0); d.fares = c.getDouble(1); d.costs = c.getDouble(2); d.bestNet = c.getDouble(3); }
+            }
+            // Uber's own trip list wins over what Copiloto guessed from offers
+            List<Trips.Trip> real = trips(start, end);
+            int done = 0;
+            double paid = 0, costs = 0, best = 0;
+            Profile pr = profile();
+            double cpk = pr.energyCostPerKm() + pr.maintPerKm;
+            for (Trips.Trip t : real) {
+                if (t.cancelled) { paid += t.amount; continue; } // cancellation fees count, no driving cost
+                done++;
+                paid += t.amount;
+                double cost = -1;
+                try (Cursor c = db.rawQuery("SELECT fare - net FROM offers WHERE accepted = 1 AND ts >= ? AND ts <= ? ORDER BY ts DESC LIMIT 1",
+                        new String[]{String.valueOf(t.ts - 25 * 60_000L), String.valueOf(t.ts + 5 * 60_000L)})) {
+                    if (c.moveToFirst()) cost = c.getDouble(0); // the offer knew the pickup km too
+                }
+                if (cost < 0) cost = t.km * cpk + t.seconds / 3600.0 * pr.fixedPerHour;
+                costs += cost;
+                best = Math.max(best, t.amount - cost);
+            }
+            if (!real.isEmpty()) {
+                d.trips = done;
+                d.fares = paid;
+                d.costs = costs;
+                d.bestNet = Math.max(d.bestNet, best);
             }
             if (i == 0) d.onlineMin += sessions().openMinutes(start, System.currentTimeMillis());
             out.add(d);
