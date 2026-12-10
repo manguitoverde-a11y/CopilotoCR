@@ -471,6 +471,20 @@ public class LogicTest {
         assertTrue(u.update(TripWatch.NONE, t0 + 15 * m, 0));
     }
 
+    @Test public void maxTotalTime() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.targetPerHour = 3000;
+        Offer o = offer(6000, 46, 12, 0);                       // great pay, 46 min in total
+        assertEquals(Evaluation.EXCELLENT, Evaluation.of(o, p, null, 10).verdict);
+        p.maxTotalMin = 40;
+        Evaluation e = Evaluation.of(o, p, null, 10, false, 350);
+        assertEquals(Evaluation.BAD, e.verdict);
+        assertFalse(e.top);
+        assertTrue(e.detail().contains("46") || e.summary().contains("46"));
+        p.maxTotalMin = 50;
+        assertEquals(Evaluation.EXCELLENT, Evaluation.of(o, p, null, 10).verdict);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

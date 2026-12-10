@@ -1304,6 +1304,8 @@ public class MainActivity extends Activity {
         after.setInputType(NUM);
         EditText maxPickup = unitRowH(a, t("max_pickup_s"), fmt(draft.maxPickupKm), "km", true, "pickup");
         EditText maxTrip = unitRowH(a, t("max_trip_s"), fmt(draft.maxTripKm), "km", true, "triplen");
+        EditText maxTime = unitRowH(a, t("max_time_s"), String.valueOf(draft.maxTotalMin), "min", true, "maxtime");
+        maxTime.setInputType(NUM);
         note(content, t("no_limit")).setPadding(dp(4), dp(8), 0, 0);
 
         primary(content, t("save"), v -> {
@@ -1312,6 +1314,7 @@ public class MainActivity extends Activity {
             draft.headingHomeAfter = h >= 0 && h <= 23 && !after.getText().toString().trim().isEmpty() ? h : -1;
             draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
             draft.maxTripKm = Math.max(0, val(maxTrip, 0));
+            draft.maxTotalMin = (int) Math.max(0, val(maxTime, 0));
             store.saveProfile(draft);
             toast(t("saved"));
             show(HOME);

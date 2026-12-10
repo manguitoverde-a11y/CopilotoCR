@@ -98,6 +98,14 @@ public class Evaluation {
             e.verdict = BAD;
             e.note(e.t("trip_limit", fmt1(o.tripKm), fmt1(p.maxTripKm)));
         }
+        // Personal time limit: pickup + trip, the whole time the offer takes
+        if (p.maxTotalMin > 0 && o.totalMin > p.maxTotalMin) {
+            e.verdict = BAD;
+            e.note(e.t("time_limit", o.totalMin, p.maxTotalMin));
+        }
+        // Over one of your own limits: not a deal for you, so no TOP either
+        if (BAD.equals(e.verdict) && ((p.maxPickupKm > 0 && o.pickupKm > p.maxPickupKm)
+                || (p.maxTripKm > 0 && o.tripKm > p.maxTripKm) || (p.maxTotalMin > 0 && o.totalMin > p.maxTotalMin))) e.top = false;
 
         // Heading home: manual switch, automatic hour, or daily goal reached
         e.headingHome = p.headingHomeAt(hour) || goalReached;

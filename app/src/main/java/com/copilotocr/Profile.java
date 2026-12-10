@@ -42,6 +42,8 @@ public class Profile {
     public String homeTerms = "";
     /** 0 = no limit. */
     public double maxPickupKm = 0, maxTripKm = 0;
+    /** Longest offer you'll take, pickup + trip, in minutes. 0 = no limit. */
+    public int maxTotalMin = 0;
     /** Heading-home mode: on now, or automatically from this hour (-1 = never automatic). */
     public boolean headingHomeNow = false;
     public int headingHomeAfter = -1;

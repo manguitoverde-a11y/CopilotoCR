@@ -67,6 +67,7 @@ public class Store extends SQLiteOpenHelper {
         p.homeTerms = prefs.getString("homeTerms", "");
         p.maxPickupKm = d("maxPickupKm", 0);
         p.maxTripKm = d("maxTripKm", 0);
+        p.maxTotalMin = prefs.getInt("maxTotalMin", 0);
         p.headingHomeAfter = prefs.getInt("headingHomeAfter", -1);
         p.headingHomeNow = prefs.getBoolean("headingHomeNow", false);
         p.voiceMode = prefs.getInt("voiceMode", Profile.VOICE_OFF);
@@ -87,6 +88,7 @@ public class Store extends SQLiteOpenHelper {
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
                 .putBoolean("avoidCash", p.avoidCash).putString("homeTerms", p.homeTerms)
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
+                .putInt("maxTotalMin", p.maxTotalMin)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
                 .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode).putBoolean("remindEnd", p.remindEnd)
                 .putBoolean("showBubble", p.showBubble).putFloat("chunkFraction", (float) p.chunkFraction)

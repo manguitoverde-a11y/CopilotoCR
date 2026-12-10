@@ -36,6 +36,7 @@ public final class I18n {
         put("boost", "Incluye {0} de bono", "Includes {0} boost", "Inclui {0} de bônus");
         put("needs", "Necesita {0} para llegar a {1}/h", "Needs {0} to reach {1}/h", "Precisa de {0} para chegar a {1}/h");
         put("pickup_limit", "Recogida de {0} km pasa tu límite de {1} km", "Pickup {0} km is over your {1} km limit", "Busca de {0} km passa seu limite de {1} km");
+        put("time_limit", "{0} min en total pasa tu límite de {1} min", "{0} min in total is over your {1} min limit", "{0} min no total passa seu limite de {1} min");
         put("trip_limit", "Viaje de {0} km pasa tu límite de {1} km", "Trip {0} km is over your {1} km limit", "Viagem de {0} km passa seu limite de {1} km");
         put("home_in_heading", "🏠 Rumbo a casa: termina en tu zona", "🏠 Heading home: ends in your home area", "🏠 Indo pra casa: termina na sua área");
         put("home_out_heading", "🏠 Rumbo a casa: termina FUERA de tu zona", "🏠 Heading home: ends OUTSIDE your home area", "🏠 Indo pra casa: termina FORA da sua área");
@@ -405,6 +406,12 @@ public final class I18n {
                 "If the “End trip” screen stays up long after the trip should have ended, Copiloto vibrates twice and reminds you. Two reminders at most, 5 minutes apart. It never touches Uber.",
                 "Se a tela de «Finalizar viagem» continuar aberta muito depois do que a viagem devia durar, o Copiloto vibra duas vezes e lembra você. No máximo dois avisos, com 5 minutos entre eles. Nunca toca a Uber.");
         put("h_remind_ex", "Viaje de 15 min: si a los 20 min sigue sin finalizar, te avisa; y otra vez a los 25.", "15-min trip: if it isn't ended at 20 min, you get a reminder; again at 25.", "Viagem de 15 min: se aos 20 min não estiver finalizada, avisa; e de novo aos 25.");
+        put("max_time_s", "Máx. tiempo total", "Max total time", "Máx. tempo total");
+        put("h_maxtime_t", "Máximo tiempo total", "Max total time", "Tempo total máximo");
+        put("h_maxtime", "Recogida + viaje, el tiempo completo que te toma la oferta. Si pasa de esto, la tarjeta sale en rojo claro y dice por qué. 0 = sin límite.",
+                "Pickup + trip, the whole time the offer takes. Over this, the card shows light red and says why. 0 = no limit.",
+                "Busca + viagem, o tempo todo que a oferta leva. Acima disto, o cartão sai em vermelho claro e diz por quê. 0 = sem limite.");
+        put("h_maxtime_ex", "Con 40 min: una oferta de 12 min de recogida + 34 de viaje (46 min) sale marcada.", "With 40 min: an offer with 12 min to pickup + 34 min trip (46 min) is flagged.", "Com 40 min: uma oferta de 12 min de busca + 34 de viagem (46 min) sai marcada.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",
