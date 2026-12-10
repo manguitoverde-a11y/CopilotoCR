@@ -32,7 +32,8 @@ public class Profile {
     /** Reminder when the in-trip screen stays up long after the trip should have ended. On by default. */
     public boolean remindEnd = true;
     /** Below target but at least this fraction of it = "marginal". */
-    public double marginalFraction = 0.8;
+    /** Amber ("think about it") starts at this share of the hourly goal; below it, light red. */
+    public double marginalFraction = 0.65;
     public int minRiderTrips = 10;
     public double minRating = 4.7;
 

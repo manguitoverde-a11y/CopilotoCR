@@ -516,6 +516,17 @@ public class LogicTest {
         assertEquals(Evaluation.RISK_NONE, Evaluation.of(o, p, Collections.emptyList(), 22).risk);
     }
 
+    @Test public void amberBandIsWider() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.energyPrice = 350; p.maintPerKm = 35;
+        // The real Pavas → Multiplaza offer: ~₡3.360/h net. Was light red at 80%, now amber at 65%.
+        Offer o = OfferParser.parse(Arrays.asList("UberX", "1.768,54 CRC", "19 min • 7.9 km", "A 4 min (1.3 km) de distancia",
+                "Av. 35, PAVAS - SAN JOSE", "Viaje: 15 min (6.6 km)", "MULTIPLAZA ESCAZU - SAN RAFAEL - ESCAZU"));
+        assertEquals(Evaluation.MARGINAL, Evaluation.of(o, p, null, 10).verdict);
+        p.marginalFraction = 0.8;
+        assertEquals(Evaluation.BAD, Evaluation.of(o, p, null, 10).verdict);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

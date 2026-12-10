@@ -1174,6 +1174,12 @@ public class MainActivity extends Activity {
         g.addView(sb, sbp);
         TextView practice = note(g, t("earn_practice", Text.crc(draft.targetPerHour / 2)));
 
+        // Amber band
+        LinearLayout am = card(content, SURFACE, LINE);
+        am.setPadding(dp(16), dp(6), dp(8), dp(12));
+        EditText amber = unitRowH(am, t("amber_s"), fmt(Math.round(draft.marginalFraction * 100)), "%", false, "amber");
+        TextView amberLine = note(am, t("amber_line", Text.crc(draft.targetPerHour * draft.marginalFraction), Text.crc(draft.targetPerHour)));
+
         // Daily goal
         LinearLayout d = card(content, SURFACE, LINE);
         d.setPadding(dp(16), dp(6), dp(8), dp(12));
@@ -1191,6 +1197,8 @@ public class MainActivity extends Activity {
                 draft.targetPerHour = 3000 + p * 100;
                 gv.setText(Text.crc(draft.targetPerHour));
                 practice.setText(t("earn_practice", Text.crc(draft.targetPerHour / 2)));
+                double f = Math.max(0.3, Math.min(0.95, val(amber, 65) / 100.0));
+                amberLine.setText(t("amber_line", Text.crc(draft.targetPerHour * f), Text.crc(draft.targetPerHour)));
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -1204,6 +1212,14 @@ public class MainActivity extends Activity {
             }
         };
         daily.addTextChangedListener(live);
+        amber.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b2, int c2) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b2, int c2) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                double f = Math.max(0.3, Math.min(0.95, val(amber, 65) / 100.0));
+                amberLine.setText(t("amber_line", Text.crc(draft.targetPerHour * f), Text.crc(draft.targetPerHour)));
+            }
+        });
         chunk.addTextChangedListener(live);
 
         // What the driver's own offers say
@@ -1244,6 +1260,7 @@ public class MainActivity extends Activity {
         primary(content, t("save"), v -> {
             draft.dailyGoal = Math.max(0, val(daily, 30000));
             draft.chunkFraction = Math.max(0.02, Math.min(0.5, val(chunk, 10) / 100.0));
+            draft.marginalFraction = Math.max(0.3, Math.min(0.95, val(amber, 65) / 100.0));
             store.saveProfile(draft);
             toast(t("saved"));
             show(HOME);

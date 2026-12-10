@@ -416,6 +416,13 @@ public final class I18n {
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
         put("new_rider_night", "Pasajero nuevo de noche", "New rider at night", "Passageiro novo à noite");
+        put("amber_s", "Zona ámbar desde", "Amber from", "Zona âmbar a partir de");
+        put("amber_line", "Ámbar (piénsalo) entre {0} y {1}/h. Menos que eso: rojo claro.", "Amber (think about it) between {0} and {1}/h. Below that: light red.", "Âmbar (pense bem) entre {0} e {1}/h. Abaixo disso: vermelho claro.");
+        put("h_amber_t", "Zona ámbar", "Amber band", "Zona âmbar");
+        put("h_amber", "Las ofertas que no llegan a tu meta pero se acercan salen en ámbar: vale la pena pensarlas si llevas rato esperando o te acercan a casa. Por debajo de este %, rojo claro: no vale la pena.",
+                "Offers that miss your goal but come close show amber: worth a thought if you've been waiting a while or they head home. Below this %, light red: not worth it.",
+                "Ofertas que não atingem a meta mas chegam perto saem em âmbar: vale pensar se você está esperando há tempo ou se aproximam de casa. Abaixo desta %, vermelho claro: não vale a pena.");
+        put("h_amber_ex", "Meta ₡5.000/h con 65%: ámbar entre ₡3.250 y ₡5.000/h.", "Goal ₡5,000/h at 65%: amber between ₡3,250 and ₡5,000/h.", "Meta ₡5.000/h com 65%: âmbar entre ₡3.250 e ₡5.000/h.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

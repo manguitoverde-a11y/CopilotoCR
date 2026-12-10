@@ -77,6 +77,7 @@ public class Store extends SQLiteOpenHelper {
         p.remindEnd = prefs.getBoolean("remindEnd", true);
         p.showBubble = prefs.getBoolean("showBubble", true);
         p.chunkFraction = d("chunkFraction", p.chunkFraction);
+        p.marginalFraction = d("marginalFraction", p.marginalFraction);
         return p;
     }
 
@@ -92,6 +93,7 @@ public class Store extends SQLiteOpenHelper {
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
                 .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode).putBoolean("remindEnd", p.remindEnd)
                 .putBoolean("showBubble", p.showBubble).putFloat("chunkFraction", (float) p.chunkFraction)
+                .putFloat("marginalFraction", (float) p.marginalFraction)
                 .putBoolean("configured", true).apply();
     }
 
