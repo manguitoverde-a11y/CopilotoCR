@@ -1325,6 +1325,9 @@ public class MainActivity extends Activity {
         c.setPadding(dp(16), dp(4), dp(8), dp(4));
         Switch bub = switchRow(c, R.drawable.ic_shield, ACCENT, t("bubble"), null, draft.showBubble, "bubble");
         bub.setOnCheckedChangeListener((b, checked) -> draft.showBubble = checked);
+        divider(c, 0);
+        Switch rem = switchRow(c, R.drawable.ic_clock, ACCENT, t("remind_end"), null, draft.remindEnd, "remind");
+        rem.setOnCheckedChangeListener((b, checked) -> draft.remindEnd = checked);
 
         LinearLayout vh = hrow(content);
         vh.setPadding(dp(4), dp(22), 0, 0);

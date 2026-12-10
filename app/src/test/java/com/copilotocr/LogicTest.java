@@ -446,6 +446,31 @@ public class LogicTest {
         assertNull(Trips.match(t.get(0).ts + 3 * 3600_000L, t));
     }
 
+    @Test public void remindsToEndTheTrip() {
+        assertEquals(TripWatch.IN_TRIP, TripWatch.state(Arrays.asList("Dejar a Ana", "DESLIZA PARA FINALIZAR")));
+        assertEquals(TripWatch.AT_PICKUP, TripWatch.state(Arrays.asList("Ingresa el PIN del usuario")));
+        assertEquals(TripWatch.TO_PICKUP, TripWatch.state(Arrays.asList("Recoger a Ana")));
+        assertEquals(TripWatch.DONE, TripWatch.state(Arrays.asList("Buscando viajes")));
+        assertEquals(TripWatch.NONE, TripWatch.state(Arrays.asList("+2.000 CRC", "Aeropuerto de San José")));
+        long t0 = 1_000_000_000L, m = TripWatch.MIN;
+        TripWatch w = new TripWatch();
+        assertFalse(w.update(TripWatch.IN_TRIP, t0, 15));
+        assertFalse(w.update(TripWatch.NONE, t0 + 19 * m, 15));   // 15 min trip + 5 margin
+        assertTrue(w.update(TripWatch.NONE, t0 + 20 * m, 15));    // first reminder
+        assertFalse(w.update(TripWatch.IN_TRIP, t0 + 22 * m, 15));
+        assertTrue(w.update(TripWatch.NONE, t0 + 25 * m, 15));    // second, 5 min later
+        assertFalse(w.update(TripWatch.NONE, t0 + 40 * m, 15));   // never a third
+        // Ending the trip stops it
+        TripWatch e = new TripWatch();
+        e.update(TripWatch.IN_TRIP, t0, 15);
+        e.update(TripWatch.DONE, t0 + 14 * m, 15);
+        assertFalse(e.update(TripWatch.NONE, t0 + 30 * m, 15));
+        // Unknown trip length: 10 min minimum + 5
+        TripWatch u = new TripWatch();
+        u.update(TripWatch.IN_TRIP, t0, 0);
+        assertTrue(u.update(TripWatch.NONE, t0 + 15 * m, 0));
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;

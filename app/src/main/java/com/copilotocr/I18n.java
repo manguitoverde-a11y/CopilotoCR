@@ -398,6 +398,13 @@ public final class I18n {
         put("check_dest", "Paga muy por encima de lo normal: verifica el destino", "Pays far above normal: double-check the destination", "Paga muito acima do normal: confira o destino");
         put("guide_route", "Recogida y destino en negrita. En ámbar o rojo, con ⚠, si es zona de riesgo.", "Pickup and destination in bold. Amber or red, with ⚠, if it's a risk zone.", "Busca e destino em negrito. Em âmbar ou vermelho, com ⚠, se for zona de risco.");
         put("history_read", "Copiloto leyó tu historial de viajes", "Copiloto read your trip history", "O Copiloto leu seu histórico de viagens");
+        put("remind_end", "Recordar finalizar viaje", "Remind me to end the trip", "Lembrar de finalizar a viagem");
+        put("remind_end_q", "¿Ya terminaste el viaje? Desliza para finalizar en Uber.", "Did you finish the trip? Swipe to end it in Uber.", "Já terminou a viagem? Deslize para finalizar na Uber.");
+        put("h_remind_t", "Recordar finalizar viaje", "Remind me to end the trip", "Lembrar de finalizar a viagem");
+        put("h_remind", "Si la pantalla de «Finalizar viaje» sigue abierta mucho después de lo que debía durar el viaje, Copiloto vibra dos veces y te lo recuerda. Máximo dos avisos, con 5 minutos entre ellos. Nunca toca Uber.",
+                "If the “End trip” screen stays up long after the trip should have ended, Copiloto vibrates twice and reminds you. Two reminders at most, 5 minutes apart. It never touches Uber.",
+                "Se a tela de «Finalizar viagem» continuar aberta muito depois do que a viagem devia durar, o Copiloto vibra duas vezes e lembra você. No máximo dois avisos, com 5 minutos entre eles. Nunca toca a Uber.");
+        put("h_remind_ex", "Viaje de 15 min: si a los 20 min sigue sin finalizar, te avisa; y otra vez a los 25.", "15-min trip: if it isn't ended at 20 min, you get a reminder; again at 25.", "Viagem de 15 min: se aos 20 min não estiver finalizada, avisa; e de novo aos 25.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

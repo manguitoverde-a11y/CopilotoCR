@@ -73,6 +73,7 @@ public class Store extends SQLiteOpenHelper {
         p.lang = lang();
         p.dailyGoal = d("dailyGoal", p.dailyGoal);
         p.learningMode = prefs.getBoolean("learningMode", false);
+        p.remindEnd = prefs.getBoolean("remindEnd", true);
         p.showBubble = prefs.getBoolean("showBubble", true);
         p.chunkFraction = d("chunkFraction", p.chunkFraction);
         return p;
@@ -87,7 +88,7 @@ public class Store extends SQLiteOpenHelper {
                 .putBoolean("avoidCash", p.avoidCash).putString("homeTerms", p.homeTerms)
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
-                .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode)
+                .putFloat("dailyGoal", (float) p.dailyGoal).putBoolean("learningMode", p.learningMode).putBoolean("remindEnd", p.remindEnd)
                 .putBoolean("showBubble", p.showBubble).putFloat("chunkFraction", (float) p.chunkFraction)
                 .putBoolean("configured", true).apply();
     }

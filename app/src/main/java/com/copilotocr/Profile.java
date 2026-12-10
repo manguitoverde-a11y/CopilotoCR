@@ -29,6 +29,8 @@ public class Profile {
     public boolean learningMode = false;
     /** Small bubble at the screen edge while Uber is open, showing Copiloto is reading. On by default. */
     public boolean showBubble = true;
+    /** Reminder when the in-trip screen stays up long after the trip should have ended. On by default. */
+    public boolean remindEnd = true;
     /** Below target but at least this fraction of it = "marginal". */
     public double marginalFraction = 0.8;
     public int minRiderTrips = 10;

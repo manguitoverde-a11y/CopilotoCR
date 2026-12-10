@@ -102,6 +102,7 @@ public class OfferService extends AccessibilityService {
                 updateBubble(onUber);
                 boolean onHistory = SystemClock.uptimeMillis() - lastHistoryAt < 3000;
                 if (onUber && !uberOffline && !onHistory) requestOcr(SystemClock.uptimeMillis());
+                watchTrip(TripWatch.NONE, null, "tick");
             } catch (Throwable ignored) {}
             handler.postDelayed(this, 1500);
         }
@@ -209,6 +210,7 @@ public class OfferService extends AccessibilityService {
 
         List<String> texts = new ArrayList<>();
         for (Item it : items) texts.add(it.text);
+        watchTrip(TripWatch.state(texts), texts, "nodes");
 
         // Uber's earnings history is readable as normal text: the real record of trips and cancellations
         if (Trips.isHistory(texts)) {
@@ -234,6 +236,7 @@ public class OfferService extends AccessibilityService {
 
     /** Common path once an offer was read, from the screen's text nodes or from OCR. */
     private boolean onOffer(Offer offer, List<Item> items, String source) {
+        lastOfferTripMin = offer.tripMin;
         if (!OfferParser.consistent(offer)) {
             // Numbers don't add up: show nothing and read again rather than guess
             store.setDiag("offer", stamp() + " · lectura dudosa, releyendo · " + source);
@@ -415,6 +418,7 @@ public class OfferService extends AccessibilityService {
                                 ? Integer.compare(a.bounds.top, b.bounds.top) : Integer.compare(a.bounds.left, b.bounds.left));
                         List<String> texts = new ArrayList<>();
                         for (Item it : items) texts.add(it.text);
+                        watchTrip(TripWatch.state(texts), texts, "ocr");
                         Offer offer = OfferParser.parse(texts);
                         String joined = String.join(" ", texts);
                         // Map bubbles ("+250 CRC") are not an offer: needs the card's own words
@@ -559,6 +563,7 @@ public class OfferService extends AccessibilityService {
         for (String s : texts) {
             if (ACCEPTED.matcher(s).find()) {
                 store.markAccepted(pendingRowId, true);
+                acceptedTripMin = lastOfferTripMin;
                 pendingRowId = -1; offerGoneAt = 0;
                 Profile p = store.profile();
                 if (store.goalReachedToday(p) && !store.goalNoticeShownToday()) {
@@ -568,6 +573,30 @@ public class OfferService extends AccessibilityService {
                 }
                 return;
             }
+        }
+    }
+
+    // ---------------- "¿Ya terminaste el viaje?" ----------------
+    private final TripWatch tripWatch = new TripWatch();
+    private int lastOfferTripMin, acceptedTripMin, lastTripState = -1;
+    private long lastTripLog;
+
+    private void watchTrip(int state, List<String> texts, String source) {
+        long now = System.currentTimeMillis();
+        Profile p = store.profile();
+        // Learning mode keeps the text of each trip screen, so the wording can be tuned from real trips
+        if (texts != null && p.learningMode && state != TripWatch.NONE && (state != lastTripState || now - lastTripLog > 60_000)) {
+            lastTripLog = now;
+            store.appendLearning("TRIP " + state + " via " + source + " " + stamp() + "\n" + String.join("\n", texts));
+        }
+        if (state != TripWatch.NONE) lastTripState = state;
+        if (tripWatch.update(state, now, acceptedTripMin) && p.remindEnd) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v != null) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 120, 120, 120}, -1));
+            } catch (Exception ignored) {}
+            showPill(I18n.t(p.lang, "remind_end_q"), true);
+            store.setDiag("remind", stamp() + " recordatorio de finalizar viaje");
         }
     }
 
