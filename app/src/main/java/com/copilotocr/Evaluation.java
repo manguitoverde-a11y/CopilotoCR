@@ -224,7 +224,7 @@ public class Evaluation {
     private void addZone(Zone z, String side) {
         boolean danger = Zone.DANGER.equals(z.level);
         String line = t(danger ? "zone_risk" : "zone_caution", side, z.label);
-        if (!z.note.isEmpty()) line += " (" + z.note + ")";
+        // The zone's note (e.g. a suggested zone's source) stays in the zone list: the card needs one short line
         riskLines.add(line);
         warnings.add(t(danger ? "v_risk" : "v_caution", z.label));
         if (danger) risk = RISK_DANGER;
