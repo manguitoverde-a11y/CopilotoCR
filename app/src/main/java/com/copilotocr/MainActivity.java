@@ -90,7 +90,84 @@ public class MainActivity extends Activity {
         super.onResume();
         KeepAlive.repair(this);
         KeepAlive.scheduleWatchdog(this);
+        if (updateState != null && updateState.equals(t("update_installing"))) updateState = null; // prompt was cancelled
         show(page);
+        // Look for a new build at most every 6 hours (only reads the public release page)
+        long last = 0;
+        try { last = Long.parseLong(store.getStr("updCheckedAt", "0")); } catch (Exception ignored) {}
+        if (System.currentTimeMillis() - last > 6 * 3600_000L) checkUpdates(false);
+    }
+
+    // ===================== UPDATES =====================
+    private String updateState; // null, or a progress line while downloading
+
+    private int latestBuild() {
+        try { return Integer.parseInt(store.getStr("updBuild", "0")); } catch (Exception e) { return 0; }
+    }
+
+    private void checkUpdates(boolean manual) {
+        store.putStr("updCheckedAt", String.valueOf(System.currentTimeMillis()));
+        if (manual) toast(t("update_check") + "…");
+        new Thread(() -> {
+            try {
+                Updater.Release r = Updater.latest();
+                if (r != null) {
+                    store.putStr("updBuild", String.valueOf(r.build));
+                    store.putStr("updUrl", r.apkUrl);
+                    store.putStr("updSize", String.valueOf(r.size));
+                }
+                runOnUiThread(() -> {
+                    if (r != null && r.build > Updater.currentBuild(this)) { if (HOME.equals(page)) show(HOME); }
+                    else if (manual) toast(t("update_none"));
+                });
+            } catch (Exception e) {
+                if (manual) runOnUiThread(() -> toast(t("update_error")));
+            }
+        }).start();
+    }
+
+    private void startUpdate() {
+        if (!Updater.canInstall(this)) {
+            dialog().setMessage(t("update_perm"))
+                    .setPositiveButton(t("update_perm_btn"), (d, w) -> {
+                        try { startActivity(Updater.installPermissionIntent(this)); } catch (Exception ignored) {}
+                    }).show();
+            return;
+        }
+        if (updateState != null) return;
+        Updater.Release r = new Updater.Release();
+        r.build = latestBuild();
+        r.apkUrl = store.getStr("updUrl", "");
+        try { r.size = Long.parseLong(store.getStr("updSize", "-1")); } catch (Exception e) { r.size = -1; }
+        updateState = t("update_downloading", 0);
+        show(HOME);
+        new Thread(() -> {
+            try {
+                Updater.install(this, r, pct -> runOnUiThread(() -> {
+                    updateState = pct >= 0 ? t("update_downloading", pct) : t("update_downloading", "…");
+                    if (updateLine != null) updateLine.setText(updateState);
+                }));
+                runOnUiThread(() -> { updateState = t("update_installing"); if (updateLine != null) updateLine.setText(updateState); });
+            } catch (Exception e) {
+                runOnUiThread(() -> { updateState = null; toast(t("update_error")); show(HOME); });
+            }
+        }).start();
+    }
+
+    private TextView updateLine;
+
+    /** Lavender banner at the top of home when GitHub has a newer build. */
+    private void updateBanner() {
+        updateLine = null;
+        if (latestBuild() <= Updater.currentBuild(this)) { updateState = null; return; }
+        LinearLayout u = card(content, 0x14DCD0FF, 0x59DCD0FF);
+        LinearLayout h = hrow(u);
+        icon(h, R.drawable.ic_check_circle, ACCENT, 20);
+        TextView tt = text(h, t("update_title"), 15, TXT, MED);
+        tt.setPadding(dp(10), 0, 0, 0);
+        updateLine = text(u, updateState != null ? updateState : t("update_sub", latestBuild()), 13, SUB, REG);
+        updateLine.setPadding(0, dp(6), 0, 0);
+        if (updateState == null) primary(u, t("update_btn"), v -> startUpdate());
     }
 
     @Override public void onBackPressed() {
@@ -570,6 +647,8 @@ public class MainActivity extends Activity {
         q.setContentDescription(t("card_guide"));
         q.setOnClickListener(v -> show(GUIDE));
 
+        updateBanner();
+
         // Status
         boolean on = KeepAlive.readerEnabled(this);
         LinearLayout st = card(content, SURFACE, LINE);
@@ -703,6 +782,11 @@ public class MainActivity extends Activity {
 
         LinearLayout foot = hrow(content);
         foot.setPadding(dp(4), dp(18), dp(4), 0);
+        TextView uc = text(foot, t("update_check"), 14, ACCENT, MED);
+        uc.setMinHeight(dp(44));
+        uc.setGravity(Gravity.CENTER_VERTICAL);
+        uc.setPadding(0, 0, dp(16), 0);
+        uc.setOnClickListener(v -> checkUpdates(true));
         TextView eh = text(foot, t("edit_home"), 14, ACCENT, MED);
         eh.setMinHeight(dp(44));
         eh.setGravity(Gravity.CENTER_VERTICAL);

@@ -383,6 +383,18 @@ public final class I18n {
         put("h_voice_t", "Voz", "Voice", "Voz");
         put("h_voice", "Apagada por defecto. «Avisos» solo habla en peligro o efectivo. «Todo» dice cada veredicto.", "Off by default. “Warnings” only speaks for danger or cash. “All” says every verdict.", "Desligada por padrão. «Avisos» só fala em perigo ou dinheiro. «Tudo» diz cada veredicto.");
         put("suggested", "SUGERIDA", "SUGGESTED", "SUGERIDA");
+        put("update_title", "Nueva versión disponible", "New version available", "Nova versão disponível");
+        put("update_sub", "v1.0.{0} · se instala encima, sin perder tus ajustes ni tu historial", "v1.0.{0} · installs over this one, keeping your settings and history", "v1.0.{0} · instala por cima, sem perder ajustes nem histórico");
+        put("update_btn", "Actualizar", "Update", "Atualizar");
+        put("update_downloading", "Descargando… {0}%", "Downloading… {0}%", "Baixando… {0}%");
+        put("update_installing", "Abriendo el instalador…", "Opening the installer…", "Abrindo o instalador…");
+        put("update_perm", "Android pide permiso una sola vez para que Copiloto instale sus actualizaciones. Activa «Permitir de esta fuente» y vuelve.",
+                "Android asks once for permission so Copiloto can install its updates. Turn on “Allow from this source” and come back.",
+                "O Android pede permissão uma única vez para o Copiloto instalar atualizações. Ative «Permitir desta fonte» e volte.");
+        put("update_perm_btn", "Dar permiso", "Give permission", "Dar permissão");
+        put("update_check", "Buscar actualizaciones", "Check for updates", "Procurar atualizações");
+        put("update_none", "Ya tienes la última versión", "You have the latest version", "Você já tem a última versão");
+        put("update_error", "No se pudo descargar. Revisa tu conexión e inténtalo de nuevo.", "Couldn't download. Check your connection and try again.", "Não foi possível baixar. Verifique a conexão e tente de novo.");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

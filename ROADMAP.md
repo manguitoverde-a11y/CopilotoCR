@@ -29,7 +29,7 @@
 - **Confirm Uber alert-zone label/colour** on a real Costa Rica alert (export the learning log).
 - Vibration patterns per verdict (e.g. three quick pulses for excellent).
 - Android Auto: verdict as a messaging-style notification on the car screen.
-- Obtainium updates (no browser, fewer Play Protect prompts).
+- (Done) In-app updates: checks GitHub releases every 6 h, downloads and opens Android's installer (same key, data kept)
 - Weekly report: best hours, best areas, totals.
 - Charging/fuel log to replace estimated costs with real ones.
 - Adjustable card size.
