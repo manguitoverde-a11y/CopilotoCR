@@ -109,6 +109,9 @@ public class OfferService extends AccessibilityService {
         }
     };
 
+    /** Last time Uber opened or changed a window (not just redrew its map): offers arrive this way. */
+    private long lastUberWindowEvent;
+
     /** Uber is only a pop-up over another app (e.g. while texting): read the whole screen, not just the bottom. */
     private boolean uberOverlay;
 
@@ -119,10 +122,19 @@ public class OfferService extends AccessibilityService {
         for (AccessibilityWindowInfo w : windows) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue; // our own card/bubble
             AccessibilityNodeInfo root = w.getRoot();
-            if (root == null || root.getPackageName() == null || !UBER_DRIVER.contentEquals(root.getPackageName())) continue;
+            boolean uber;
+            if (root != null && root.getPackageName() != null) uber = UBER_DRIVER.contentEquals(root.getPackageName());
+            else {
+                // With Waze or WhatsApp in front, Android may hide whose window it is; Uber's still carries its title
+                CharSequence title = w.getTitle();
+                uber = title != null && title.toString().toLowerCase(Locale.ROOT).contains("uber");
+            }
+            if (!uber) continue;
             any = true;
             if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive()) inFront = true;
         }
+        // Uber just opened a window (an offer popping up over another app): read for a while even if unnamed
+        if (!any && SystemClock.uptimeMillis() - lastUberWindowEvent < 20_000) any = true;
         uberOverlay = any && !inFront;
         return any;
     }
@@ -137,6 +149,10 @@ public class OfferService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
+            if (event != null && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    && event.getPackageName() != null && UBER_DRIVER.contentEquals(event.getPackageName())) {
+                lastUberWindowEvent = SystemClock.uptimeMillis();
+            }
             handle(event);
         } catch (Throwable t) {
             try {
