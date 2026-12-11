@@ -102,6 +102,7 @@ public class OfferService extends AccessibilityService {
                 updateBubble(onUber);
                 boolean onHistory = SystemClock.uptimeMillis() - lastHistoryAt < 3000;
                 if (onUber && !uberOffline && !onHistory) requestOcr(SystemClock.uptimeMillis());
+                else traceOcr(!onUber ? "paused: Uber not on screen" : uberOffline ? "paused: Uber says offline" : "paused: trip history");
                 watchTrip(TripWatch.NONE, null, "tick");
             } catch (Throwable ignored) {}
             handler.postDelayed(this, 1500);
@@ -189,8 +190,9 @@ public class OfferService extends AccessibilityService {
             store.setDiag("seen", stamp() + " · " + items.size());
         }
         if (now - lastScreenDump > 5000 && store.profile().learningMode) {
+            // Map labels and icons change constantly and say nothing about offers: keep them out of the log
             StringBuilder all = new StringBuilder();
-            for (Item it : items) all.append(it.text).append('|');
+            for (Item it : items) if (!noise(it)) all.append(it.text).append('|');
             int h = all.toString().hashCode();
             if (h != lastDumpHash) {
                 lastDumpHash = h;
@@ -199,6 +201,7 @@ public class OfferService extends AccessibilityService {
                         .append(event == null ? "-" : AccessibilityEvent.eventTypeToString(event.getEventType())).append('\n')
                         .append(windowInfo);
                 for (Item it : items) {
+                    if (noise(it)) continue;
                     sb.append(it.cls.replace("android.widget.", "")).append(" | ").append(it.id).append(" | ")
                             .append(it.bounds.toShortString()).append(" | ").append(it.text.replace('\n', ' ')).append('\n');
                 }
@@ -429,6 +432,7 @@ public class OfferService extends AccessibilityService {
                             store.appendLearning("OCR NOT READ " + stamp() + "\n" + String.join("\n", texts));
                         }
                         store.setDiag("ocr", stamp() + " · " + items.size() + " lines · " + (offer == null ? "no offer" : "offer"));
+                        traceOcr((uberOverlay ? "overlay " : "") + (offerLike ? "offer-like " : "") + (offer == null ? "no offer" : "offer ₡" + Math.round(offer.fare)));
                         lastReadTroubleAt = 0;
                         if (offer != null) {
                             lastOcrOfferAt = SystemClock.uptimeMillis();
@@ -517,11 +521,24 @@ public class OfferService extends AccessibilityService {
         }
     }
 
+    private static boolean noise(Item it) {
+        return it.id.endsWith("map_marker_title") || it.text.startsWith(OfferParser.ICON) || it.text.matches("\\+[\\d.,]+ CRC");
+    }
+
+    /** Learning mode: one short line per screen reading, so a missed offer shows whether it was read at all. */
+    private String lastOcrTrace = "";
+
+    private void traceOcr(String what) {
+        if (!store.profile().learningMode || what.equals(lastOcrTrace)) return;
+        lastOcrTrace = what;
+        store.appendLearning("READ " + stamp() + " " + what);
+    }
+
     private void logUnreadScreen(List<Item> items, List<String> texts, long now) {
         if (now - lastUnreadLog < 4000) return;
         String all = String.join(" ", texts);
-        boolean looksLikeOffer = all.matches("(?is).*\\d+\\s*min.*") && all.matches("(?is).*\\d\\s*km.*")
-                && (all.contains("CRC") || all.contains("₡"));
+        // Map surge bubbles ("+2.000 CRC") are not offers: need the card's own words
+        boolean looksLikeOffer = all.contains("de distancia") || all.contains("Viaje:");
         if (!looksLikeOffer) return;
         int h = all.hashCode();
         if (h == lastUnreadHash) return;

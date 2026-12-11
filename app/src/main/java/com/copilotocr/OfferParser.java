@@ -111,6 +111,30 @@ public final class OfferParser {
         return out;
     }
 
+    /**
+     * The address after a pickup or trip line, joined across a wrap: Uber breaks long addresses over two
+     * lines ("AEROPUERTO JUAN SANTAMARIA - RIO" / "SEGUNDO - ALAJUELA"); without the second line the canton is
+     * lost and zones can't match. Joins only an all-caps continuation with a dash, or after a trailing dash.
+     */
+    private static String location(List<String> lines, int i) {
+        int k = i + 1;
+        while (k < lines.size() && k <= i + 3 && lines.get(k).startsWith(ICON)) k++;
+        if (k >= lines.size() || k > i + 3) return null;
+        String first = lines.get(k);
+        if (!looksLikeLocation(first)) return null;
+        int j = k + 1;
+        while (j < lines.size() && j <= k + 2 && lines.get(j).startsWith(ICON)) j++;
+        if (j < lines.size()) {
+            String next = lines.get(j).trim();
+            boolean caps = next.length() >= 4 && next.equals(next.toUpperCase(Locale.ROOT)) && next.matches(".*[A-ZÁÉÍÓÚÑ]{3,}.*");
+            boolean notData = !next.matches("(?i).*(viaje|distancia|crc|₡|\\d\\s*min|\\d\\s*km).*");
+            if (notData && caps && (first.trim().endsWith("-") || next.contains("-"))) {
+                return (first.trim() + " " + next).replaceAll("\\s*-\\s*$", "").replaceAll("\\s+", " ").trim();
+            }
+        }
+        return first;
+    }
+
     private static String nextText(List<String> lines, int i) {
         for (int k = i + 1; k < lines.size() && k <= i + 3; k++) if (!lines.get(k).startsWith(ICON)) return lines.get(k);
         return null;
@@ -174,16 +198,16 @@ public final class OfferParser {
             m = TRIP.matcher(line);
             if (tripIdx < 0 && m.find()) {
                 o.tripMin = minutes(m, 1, 2); o.tripKm = Text.num(m.group(3)); tripIdx = i;
-                String next = nextText(lines, i);
-                if (next != null && looksLikeLocation(next)) o.dropoffLoc = next;
+                String next = location(lines, i);
+                if (next != null) o.dropoffLoc = next;
                 continue;
             }
 
             m = PICKUP.matcher(line);
             if (pickupIdx < 0 && m.find()) {
                 o.pickupMin = minutes(m, 1, 2); o.pickupKm = Text.num(m.group(3)); pickupIdx = i;
-                String next = nextText(lines, i);
-                if (next != null && looksLikeLocation(next)) o.pickupLoc = next;
+                String next = location(lines, i);
+                if (next != null) o.pickupLoc = next;
                 continue;
             }
 

@@ -527,6 +527,33 @@ public class LogicTest {
         assertEquals(Evaluation.BAD, Evaluation.of(o, p, null, 10).verdict);
     }
 
+    @Test public void wrappedAddressesAreJoined() {
+        // Real OCR 10/12 17:25: pickup wrapped after "CITY MALL -"
+        Offer a = OfferParser.parse(Arrays.asList("2 UberX Exclusiva", "5.490,13 CRC", "4,92 (724)", "O Verificado",
+                "4) +1.250,00 CRC incluido", "A8 min (0.9 km) de distancia", "Radial FranciscoJ. Orlich, CITY MALL -",
+                "ALAJUELA - ALAJUELA", "Viaje: 24 min (9.4 km)", "LA ASUNCION - BELEN", "Aceptar"));
+        assertEquals("Radial FranciscoJ. Orlich, CITY MALL - ALAJUELA - ALAJUELA", a.pickupLoc);
+        assertEquals("LA ASUNCION - BELEN", a.dropoffLoc);
+        assertEquals(4.92, a.rating, 0.001);
+        assertEquals(724, a.riderTrips);
+        assertEquals(1250, a.boost, 0.01);
+        // Screenshot 10/12 17:17: airport pickup wrapped in the middle of "RIO SEGUNDO"
+        Offer b = OfferParser.parse(Arrays.asList("UberX", "6.231,95 CRC", "4,91 (335)", "Verificado", "+1.250,00 CRC incluido",
+                "A 5 min (1.9 km) de distancia", "AEROPUERTO JUAN SANTAMARIA - RIO", "SEGUNDO - ALAJUELA",
+                "Viaje: 34 min (10.4 km)", "TAMBOR - ALAJUELA", "Me interesa"));
+        assertEquals("AEROPUERTO JUAN SANTAMARIA - RIO SEGUNDO - ALAJUELA", b.pickupLoc);
+        assertEquals("TAMBOR - ALAJUELA", b.dropoffLoc);
+        assertTrue(OfferParser.consistent(b));
+        assertTrue(Zone.matchesAny("RIO SEGUNDO - ALAJUELA", b.pickupLoc));
+        // Not wrapped: nothing joined
+        Offer c = OfferParser.parse(Arrays.asList("UberX", "6.608,75 CRC", "4,91 (354)", "Verificado", "+1.250,00 CRC incluido",
+                "A 2 min (0.5 km) de distancia", "RIO SEGUNDO - ALAJUELA", "Viaje: 37 min (13.5 km)", "CARRILLOS - POAS", "Aceptar"));
+        assertEquals("RIO SEGUNDO - ALAJUELA", c.pickupLoc);
+        assertEquals("CARRILLOS - POAS", c.dropoffLoc);
+        assertEquals(14.0, c.totalKm, 0.01);
+        assertEquals(39, c.totalMin);
+    }
+
     @Test public void newRiderFlag() {
         Offer o = sample();
         o.riderTrips = 2;
