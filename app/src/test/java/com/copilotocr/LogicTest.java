@@ -656,4 +656,100 @@ public class LogicTest {
         assertTrue(m.verified);
         assertTrue(sample().verified);
     }
+
+    // ---------- Camino a casa ----------
+    private static final double[] HOME = {10.000, -84.220}, HERE = {9.990, -84.130}, ON_ROUTE = {9.995, -84.190}, FAR = {9.920, -84.140};
+
+    private static Profile commuter() {
+        Profile p = Profile.defaults(Profile.ELECTRIC);
+        p.commute = true; p.homeLat = HOME[0]; p.homeLng = HOME[1];
+        p.targetPerHour = 5000; p.arriveByMin = 18 * 60 + 30; p.maxExtraMin = 30;
+        return p;
+    }
+
+    @Test public void commuteOnTheWayIsGreenEvenIfSmall() {
+        Commute.Result r = Commute.of(HERE, null, ON_ROUTE, HOME, 15, 1500, 15 * 60 + 30, 17 * 60 + 25, commuter(), 24);
+        assertTrue(r.closerKm > 5);
+        assertEquals(Commute.ON_WAY, r.kind);
+        assertTrue(r.extraMin <= 10);
+        assertFalse(r.approx);
+    }
+
+    @Test public void commuteLateIsRed() {
+        Commute.Result r = Commute.of(HERE, null, FAR, HOME, 30, 6000, 17 * 60 + 50, 17 * 60 + 25, commuter(), 24);
+        assertEquals(Commute.LATE, r.kind);
+        Evaluation e = Evaluation.of(offer(6000, 30, 13, 0), commuter(), Collections.emptyList(), 17);
+        e.applyCommute(r);
+        assertEquals(Evaluation.RISK_DANGER, e.risk);
+        assertEquals(Evaluation.BAD, e.verdict);
+        assertFalse(e.top);
+        assertTrue(e.commuteRed());
+    }
+
+    @Test public void commuteAfterDarkAwayIsRedButOnTheWayIsNot() {
+        Profile p = commuter();
+        int sunset = 17 * 60 + 25;
+        Commute.Result away = Commute.of(HERE, null, FAR, HOME, 12, 3000, 17 * 60 + 20, sunset, p, 24);
+        assertEquals(Commute.DARK, away.kind);
+        Commute.Result way = Commute.of(HERE, null, ON_ROUTE, HOME, 12, 1500, 17 * 60 + 20, sunset, p, 24);
+        assertEquals(Commute.ON_WAY, way.kind);
+        p.strictAfterDark = false;
+        assertNotEquals(Commute.DARK, Commute.of(HERE, null, FAR, HOME, 12, 3000, 17 * 60 + 20, sunset, p, 24).kind);
+    }
+
+    @Test public void commuteAwayCheapIsBad() {
+        Commute.Result r = Commute.of(HERE, null, FAR, HOME, 25, 1200, 15 * 60, 17 * 60 + 25, commuter(), 24);
+        assertEquals(Commute.AWAY, r.kind);
+        assertTrue(r.closerKm < 0);
+    }
+
+    @Test public void commuteNeverHidesZoneDanger() {
+        Evaluation e = Evaluation.of(offer(3000, 20, 8, 0), commuter(), Collections.emptyList(), 15);
+        e.risk = Evaluation.RISK_DANGER; e.verdict = Evaluation.BAD;
+        e.applyCommute(Commute.of(HERE, null, ON_ROUTE, HOME, 15, 1500, 15 * 60, 17 * 60 + 25, commuter(), 24));
+        assertEquals(Evaluation.BAD, e.verdict);
+        assertNotNull(e.commuteLine);
+    }
+
+    @Test public void commuteUsesPickupWhenNoGps() {
+        Commute.Result r = Commute.of(null, HERE, ON_ROUTE, HOME, 15, 1500, 15 * 60, 17 * 60 + 25, commuter(), 24);
+        assertTrue(r.approx);
+        assertNull(Commute.of(null, null, ON_ROUTE, HOME, 15, 1500, 15 * 60, 17 * 60 + 25, commuter(), 24));
+    }
+
+    @Test public void commuteWindowAndClock() {
+        Profile p = commuter(); p.commuteStartMin = 15 * 60;
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, java.util.Calendar.DECEMBER, 10, 16, 0);   // Thursday
+        assertTrue(Commute.active(p, c));
+        c.set(java.util.Calendar.HOUR_OF_DAY, 19);
+        assertFalse(Commute.active(p, c));
+        c.set(2026, java.util.Calendar.DECEMBER, 12, 16, 0);   // Saturday
+        assertFalse(Commute.active(p, c));
+        p.homeLat = 0;
+        c.set(2026, java.util.Calendar.DECEMBER, 10, 16, 0);
+        assertFalse(Commute.active(p, c));
+        assertEquals(18 * 60 + 30, Commute.parseClock("6:30 pm"));
+        assertEquals(15 * 60, Commute.parseClock("15"));
+        assertEquals(15 * 60 + 5, Commute.parseClock("15:05"));
+        assertEquals(-1, Commute.parseClock("25:00"));
+        assertEquals("6:30 pm", Commute.clock(18 * 60 + 30));
+        assertEquals("18:30", Commute.clock24(18 * 60 + 30));
+    }
+
+    @Test public void sunsetInAlajuelaInDecember() {
+        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("America/Costa_Rica"));
+        c.set(2026, java.util.Calendar.DECEMBER, 10, 12, 0);
+        int s = Commute.sunsetMin(c, 10.00, -84.22);
+        assertTrue("sunset " + Commute.clock(s), s >= 17 * 60 + 10 && s <= 17 * 60 + 35);
+    }
+
+    @Test public void learnedSpeed() {
+        List<double[]> few = new ArrayList<>();
+        few.add(new double[]{10, 1800});
+        assertEquals(Commute.DEFAULT_KMH, Commute.learnedKmh(few), 0.01);
+        List<double[]> many = new ArrayList<>();
+        for (int i = 0; i < 6; i++) many.add(new double[]{10, 2400});   // 15 km/h
+        assertEquals(15, Commute.learnedKmh(many), 0.01);
+    }
 }

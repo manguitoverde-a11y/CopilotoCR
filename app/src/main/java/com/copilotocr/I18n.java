@@ -415,6 +415,30 @@ public final class I18n {
         put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("c_title", "Camino a casa", "Way home", "Caminho de casa");
+        put("c_title_hint", "De lunes a viernes, cada oferta se mide contra tu vuelta a casa.", "Weekdays: every offer is judged against your drive home.", "Seg a sex: cada oferta é medida contra a volta para casa.");
+        put("c_from", "Se enciende desde", "Turns on from", "Liga a partir de");
+        put("c_by", "Llegar a casa antes de", "Be home before", "Chegar em casa antes de");
+        put("c_max", "Máximo tiempo extra", "Most extra time", "Tempo extra máximo");
+        put("c_dark_rule", "De noche, solo si te acerca", "After dark, only if it brings you closer", "À noite, só se te aproxima");
+        put("c_dark_rule_hint", "Cuando ya oscureció, todo lo que te aleja de casa sale rojo.", "After dark, anything taking you away from home turns red.", "Depois de escurecer, tudo que te afasta de casa fica vermelho.");
+        put("c_weekdays", "Solo de lunes a viernes", "Weekdays only", "Só de segunda a sexta");
+        put("c_pin", "Estoy en casa: guardar este punto", "I'm home: save this spot", "Estou em casa: salvar este ponto");
+        put("c_pinned", "Guardado ✓", "Saved ✓", "Salvo ✓");
+        put("c_not_pinned", "Falta", "Missing", "Falta");
+        put("c_pinning", "Buscando tu ubicación…", "Finding your location…", "Buscando sua localização…");
+        put("c_pinned_ok", "Listo. Tu casa quedó guardada.", "Done. Your home is saved.", "Pronto. Sua casa foi salva.");
+        put("c_gps_off", "Activa la ubicación del teléfono e intenta de nuevo.", "Turn on the phone's location and try again.", "Ative a localização do telefone e tente de novo.");
+        put("c_allow_always", "Falta permiso: ubicación \"Permitir todo el tiempo\"", "Missing: location \"Allow all the time\"", "Falta: localização \"Permitir o tempo todo\"");
+        put("c_gps_note", "Usa el GPS solo mientras Camino a casa está activo. Tu ubicación nunca sale del teléfono. Guarda tu casa estando en casa.", "GPS is used only while Way home is active. Your location never leaves the phone. Save your home while you're there.", "O GPS só é usado enquanto o Caminho de casa está ativo. Sua localização nunca sai do telefone. Salve sua casa estando em casa.");
+        put("c_closer", "Te acerca {0} km", "{0} km closer to home", "Te aproxima {0} km");
+        put("c_away", "Te aleja {0} km", "{0} km further from home", "Te afasta {0} km");
+        put("c_same", "Misma distancia de casa", "Same distance from home", "Mesma distância de casa");
+        put("c_no_extra", "sin tiempo extra", "no extra time", "sem tempo extra");
+        put("c_arrive", "llegas {0}", "home by {0}", "chega {0}");
+        put("c_late", "Llegarías a casa {0}", "You'd get home at {0}", "Chegaria em casa {0}");
+        put("c_dark", "Ya está oscuro y te aleja de casa", "It's dark and it takes you away from home", "Já está escuro e te afasta de casa");
+        put("c_tag", "CAMINO A CASA", "WAY HOME", "CAMINHO DE CASA");
         put("new_unverified", "Pasajero nuevo y SIN verificar", "New rider and NOT verified", "Passageiro novo e SEM verificação");
         put("unverified_red", "Nuevo sin verificar = rojo", "New and unverified = red", "Novo sem verificação = vermelho");
         put("unverified_red_hint", "Si tiene pocos viajes y no tiene el sello Verificado de Uber, la tarjeta sale roja.", "If the rider has few trips and no Uber Verified badge, the card turns red.", "Se tiver poucas viagens e não tiver o selo Verificado da Uber, o cartão fica vermelho.");

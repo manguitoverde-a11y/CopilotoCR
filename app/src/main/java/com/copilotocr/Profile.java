@@ -41,6 +41,21 @@ public class Profile {
     /** A new rider WITHOUT Uber's "Verificado" badge = red card. */
     public boolean unverifiedNewRed = true;
 
+    // ---- Camino a casa ----
+    public boolean commute = false;
+    /** Weekdays only. */
+    public boolean commuteWeekdays = true;
+    /** Turns on from this minute of the day (15:00) until arriveByMin. */
+    public int commuteStartMin = 15 * 60;
+    /** Want to be home by this minute of the day (18:30). */
+    public int arriveByMin = 18 * 60 + 30;
+    /** Most extra minutes a trip may add to the drive home before it's café/red. */
+    public int maxExtraMin = 30;
+    /** After dark, only trips that bring you closer stay green. */
+    public boolean strictAfterDark = true;
+    /** Exact home point, pinned with "Estoy en casa". 0 = not set. */
+    public double homeLat = 0, homeLng = 0;
+
     /** Cash trips: red card and "avoid" whatever they pay. */
     public boolean avoidCash = true;
     /** Place names (as Uber writes them) that count as near home, e.g. "ESCAZU, SANTA ANA". */

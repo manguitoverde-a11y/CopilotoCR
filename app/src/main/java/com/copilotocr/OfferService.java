@@ -104,6 +104,7 @@ public class OfferService extends AccessibilityService {
                 updateBubble(onUber);
                 boolean onHistory = now - lastHistoryAt < 3000;
                 Profile p = store.profile();
+                locationWatch(p);
                 if (onUber && !uberOffline && !onHistory) {
                     shiftReading = false;
                     requestOcr(now);
@@ -121,7 +122,7 @@ public class OfferService extends AccessibilityService {
             // The next thing Uber does (opening, going online, a notification) wakes it again.
             boolean inTrip = tripWatch.inTripSince > 0; // keep watching so the end-of-trip reminder can fire
             boolean idle = !inTrip && ((statusKnown && uberOffline) || now - lastUberEvent > 10 * 60_000L);
-            if (idle) { tickRunning = false; updateBubble(false); traceOcr("asleep: Uber not in use"); }
+            if (idle) { tickRunning = false; stopLocation(); updateBubble(false); traceOcr("asleep: Uber not in use"); }
             else handler.postDelayed(this, 1500);
         }
     };
@@ -294,6 +295,7 @@ public class OfferService extends AccessibilityService {
     /** Common path once an offer was read, from the screen's text nodes or from OCR. */
     private boolean onOffer(Offer offer, List<Item> items, String source) {
         lastOfferTripMin = offer.tripMin;
+        lastOfferDrop = offer.dropoffLoc;
         if (!OfferParser.consistent(offer)) {
             // Numbers don't add up: show nothing and read again rather than guess
             store.setDiag("offer", stamp() + " · lectura dudosa, releyendo · " + source);
@@ -317,7 +319,8 @@ public class OfferService extends AccessibilityService {
 
         if (profile.learningMode) store.appendLearning("OFFER via " + source + "\n" + dump(items, offer));
         if (!"ocr".equals(source)) checkAlertColour(items, offer, profile, goal);
-        if (e.headingHome) computeHomeDelta(e, profile);
+        if (Commute.active(profile, java.util.Calendar.getInstance())) computeCommute(e, profile);
+        else if (e.headingHome) computeHomeDelta(e, profile);
         return true;
     }
 
@@ -638,6 +641,7 @@ public class OfferService extends AccessibilityService {
             if (ACCEPTED.matcher(s).find()) {
                 store.markAccepted(pendingRowId, true);
                 acceptedTripMin = lastOfferTripMin;
+                acceptedDrop = lastOfferDrop;
                 pendingRowId = -1; offerGoneAt = 0;
                 Profile p = store.profile();
                 if (store.goalReachedToday(p) && !store.goalNoticeShownToday()) {
@@ -653,6 +657,7 @@ public class OfferService extends AccessibilityService {
     // ---------------- "¿Ya terminaste el viaje?" ----------------
     private final TripWatch tripWatch = new TripWatch();
     private int lastOfferTripMin, acceptedTripMin, lastTripState = -1;
+    private String lastOfferDrop, acceptedDrop;
     private long lastTripLog;
 
     private void watchTrip(int state, List<String> texts, String source) {
@@ -662,6 +667,13 @@ public class OfferService extends AccessibilityService {
         if (texts != null && p.learningMode && state != TripWatch.NONE && (state != lastTripState || now - lastTripLog > 60_000)) {
             lastTripLog = now;
             store.appendLearning("TRIP " + state + " via " + source + " " + stamp() + "\n" + String.join("\n", texts));
+        }
+        // Camino a casa learns where places really are: at the end of a trip, the GPS point is the drop-off.
+        if (state == TripWatch.DONE && lastTripState == TripWatch.IN_TRIP && acceptedDrop != null && !acceptedDrop.isEmpty()
+                && here != null && now - hereAt < 2 * 60_000L) {
+            store.cachePoint(Text.norm(acceptedDrop), here.clone());
+            store.setDiag("geo", stamp() + " aprendido: " + acceptedDrop);
+            acceptedDrop = null;
         }
         if (state != TripWatch.NONE) lastTripState = state;
         if (tripWatch.update(state, now, acceptedTripMin) && p.remindEnd) {
@@ -753,6 +765,75 @@ public class OfferService extends AccessibilityService {
         return sb.toString();
     }
 
+    // ---------------- Camino a casa: GPS only while commute mode is on ----------------
+    private android.location.LocationManager lm;
+    private android.location.LocationListener locListener;
+    private volatile double[] here;
+    private volatile long hereAt;
+
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void locationWatch(Profile p) {
+        boolean want = Commute.active(p, java.util.Calendar.getInstance()) && hasLocationPermission();
+        if (want && locListener == null) startLocation();
+        else if (!want && locListener != null) stopLocation();
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void startLocation() {
+        try {
+            if (lm == null) lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm == null) return;
+            locListener = loc -> { here = new double[]{loc.getLatitude(), loc.getLongitude()}; hereAt = System.currentTimeMillis(); };
+            for (String prov : new String[]{android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER}) {
+                if (!lm.isProviderEnabled(prov)) continue;
+                lm.requestLocationUpdates(prov, 20_000L, 50f, locListener, Looper.getMainLooper());
+                android.location.Location last = lm.getLastKnownLocation(prov);
+                if (last != null && System.currentTimeMillis() - last.getTime() < 3 * 60_000L && (here == null || last.getTime() > hereAt)) {
+                    here = new double[]{last.getLatitude(), last.getLongitude()}; hereAt = last.getTime();
+                }
+            }
+            store.setDiag("gps", stamp() + " encendido (camino a casa)");
+        } catch (Exception ex) { locListener = null; store.setDiag("gps", stamp() + " error: " + ex.getMessage()); }
+    }
+
+    private void stopLocation() {
+        if (lm != null && locListener != null) {
+            try { lm.removeUpdates(locListener); } catch (Exception ignored) {}
+            store.setDiag("gps", stamp() + " apagado");
+        }
+        locListener = null;
+    }
+
+    private void computeCommute(Evaluation e, Profile p) {
+        if (e.offer.dropoffLoc.isEmpty()) return;
+        final String sig = e.offer.signature();
+        final double[] pos = here != null && System.currentTimeMillis() - hereAt < 3 * 60_000L ? here.clone() : null;
+        new Thread(() -> {
+            try {
+                double[] home = {p.homeLat, p.homeLng};
+                double[] pick = pos == null ? Geo.point(this, store, e.offer.pickupLoc) : null;
+                double[] drop = Geo.point(this, store, e.offer.dropoffLoc);
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+                Commute.Result r = Commute.of(pos, pick, drop, home, e.offer.totalMin, e.net, now,
+                        Commute.sunsetMin(cal, p.homeLat, p.homeLng), p, store.commuteKmh());
+                if (r == null) return;
+                handler.post(() -> {
+                    if (current == e && sig.equals(lastSignature) && card != null) {
+                        e.applyCommute(r);
+                        show(e);
+                        store.setDiag("commute", stamp() + " " + r.kind + " +" + r.extraMin + " min · llega " + Commute.clock(r.arriveMin)
+                                + (r.approx ? " (sin GPS)" : ""));
+                    }
+                });
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
     // ---------------- closer to / further from home ----------------
     private void computeHomeDelta(Evaluation e, Profile p) {
         String home = Geo.homePlace(p);
@@ -834,7 +915,7 @@ public class OfferService extends AccessibilityService {
             row.setGravity(Gravity.CENTER_VERTICAL);
             inner.addView(row);
             boolean cash = o.cash && !e.riskLines.isEmpty() && e.riskLines.get(0).contains("💵");
-            row.addView(icon(cash ? R.drawable.ic_cash_off : R.drawable.ic_alert, Color.WHITE, 22));
+            row.addView(icon(e.commuteRed() ? R.drawable.ic_moon : cash ? R.drawable.ic_cash_off : R.drawable.ic_alert, Color.WHITE, 22));
             TextView title = text(e.riskLines.isEmpty() ? e.verdictWord() : e.riskLines.get(0).replace("💵 ", ""), 17, Color.WHITE, true);
             title.setPadding(dp(10), 0, dp(8), 0);
             row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -846,6 +927,11 @@ public class OfferService extends AccessibilityService {
                 l.setAlpha(0.9f);
                 l.setPadding(dp(32), dp(4), 0, 0);
                 inner.addView(l);
+            }
+            if (e.commuteLine != null) {
+                TextView cl = text("🏠 " + e.commuteLine, 13, Color.WHITE, true);
+                cl.setPadding(dp(32), dp(4), 0, 0);
+                inner.addView(cl);
             }
             routeBlock(inner, e, true);
         } else {
@@ -885,6 +971,21 @@ public class OfferService extends AccessibilityService {
                 right.addView(text(side, 13, c, false));
             }
             inner.addView(goalBar(e, excellent, homeMode ? MINT : accent));
+            if (e.commuteLine != null) {
+                String k = e.commute.kind;
+                int cc = Commute.ON_WAY.equals(k) || Commute.OK.equals(k) ? MINT : Commute.DETOUR.equals(k) ? AMBER : SUB;
+                LinearLayout cr = new LinearLayout(this);
+                cr.setGravity(Gravity.CENTER_VERTICAL);
+                cr.setPadding(dp(8), dp(5), dp(10), dp(5));
+                cr.setBackground(shape((cc & 0x00FFFFFF) | 0x24000000, 9));
+                cr.addView(icon(R.drawable.ic_house, cc, 14));
+                TextView ct = text(e.commuteLine, 13, cc, true);
+                ct.setPadding(dp(6), 0, 0, 0);
+                cr.addView(ct);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.topMargin = dp(8);
+                inner.addView(cr, clp);
+            }
             routeBlock(inner, e, false);
             if (e.checkDestination) {
                 LinearLayout cd = new LinearLayout(this);
@@ -1173,6 +1274,7 @@ public class OfferService extends AccessibilityService {
     @Override public void onInterrupt() { hide(); }
 
     @Override public void onDestroy() {
+        stopLocation();
         handler.removeCallbacks(ocrTick);
         instance = null;
         hide();

@@ -1324,6 +1324,35 @@ public class MainActivity extends Activity {
         note(c, t("place_type_hint")).setPadding(0, dp(8), dp(8), 0);
         attachSuggest(c, homeTerms);
 
+        // ---- Camino a casa ----
+        LinearLayout cm = card(content, SURFACE, LINE);
+        cm.setPadding(dp(16), dp(4), dp(8), dp(4));
+        Switch cOn = switchRow(cm, R.drawable.ic_house, ACCENT, t("c_title"), t("c_title_hint"), draft.commute, null);
+        EditText cFrom = unitRowH(cm, t("c_from"), Commute.clock24(draft.commuteStartMin), "", true, null);
+        EditText cBy = unitRowH(cm, t("c_by"), Commute.clock24(draft.arriveByMin), "", true, null);
+        EditText cMax = unitRowH(cm, t("c_max"), String.valueOf(draft.maxExtraMin), "min", true, null);
+        cMax.setInputType(NUM);
+        Switch cDark = switchRow(cm, R.drawable.ic_moon, ROSE, t("c_dark_rule"), t("c_dark_rule_hint"), draft.strictAfterDark, null);
+        Switch cWeek = switchRow(cm, R.drawable.ic_clock, ACCENT, t("c_weekdays"), null, draft.commuteWeekdays, null);
+        Runnable keep = () -> {
+            draft.commute = cOn.isChecked();
+            int f = Commute.parseClock(cFrom.getText().toString()), b = Commute.parseClock(cBy.getText().toString());
+            if (f >= 0) draft.commuteStartMin = f;
+            if (b >= 0) draft.arriveByMin = b;
+            draft.maxExtraMin = (int) Math.max(5, val(cMax, 30));
+            draft.strictAfterDark = cDark.isChecked();
+            draft.commuteWeekdays = cWeek.isChecked();
+        };
+        boolean pinned = draft.homeLat != 0;
+        linkRow(R.drawable.ic_pin, t("c_pin"), pinned ? t("c_pinned") : t("c_not_pinned"), v -> { keep.run(); pinHome(); });
+        if (draft.commute && !backgroundLocationOk()) {
+            linkRow(R.drawable.ic_alert, t("c_allow_always"), "", v -> {
+                keep.run(); store.saveProfile(draft);
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())));
+            });
+        }
+        note(content, t("c_gps_note")).setPadding(dp(4), dp(8), 0, 0);
+
         LinearLayout a = card(content, SURFACE, LINE);
         a.setPadding(dp(16), dp(4), dp(8), dp(4));
         EditText after = unitRowH(a, t("auto_hour"), draft.headingHomeAfter >= 0 ? String.valueOf(draft.headingHomeAfter) : "", "h", false, "autohour");
@@ -1341,10 +1370,64 @@ public class MainActivity extends Activity {
             draft.maxPickupKm = Math.max(0, val(maxPickup, 0));
             draft.maxTripKm = Math.max(0, val(maxTrip, 0));
             draft.maxTotalMin = (int) Math.max(0, val(maxTime, 0));
+            keep.run();
             store.saveProfile(draft);
+            if (draft.commute && !locationOk()) requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION}, 41);
             toast(t("saved"));
             show(HOME);
         });
+    }
+
+    // ---- location for Camino a casa ----
+    private boolean locationOk() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean backgroundLocationOk() {
+        if (!locationOk()) return false;
+        if (android.os.Build.VERSION.SDK_INT < 29) return true;
+        return checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean pinAfterPermission;
+
+    @SuppressWarnings("MissingPermission")
+    private void pinHome() {
+        if (!locationOk()) {
+            pinAfterPermission = true;
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, 42);
+            return;
+        }
+        android.location.LocationManager lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+        if (lm == null) return;
+        toast(t("c_pinning"));
+        android.location.LocationListener[] one = new android.location.LocationListener[1];
+        one[0] = loc -> {
+            try { lm.removeUpdates(one[0]); } catch (Exception ignored) {}
+            if (draft.homeLat != 0 && System.currentTimeMillis() - pinnedAt < 60_000) return; // already done by the other provider
+            pinnedAt = System.currentTimeMillis();
+            draft.homeLat = loc.getLatitude();
+            draft.homeLng = loc.getLongitude();
+            store.saveProfile(draft);
+            toast(t("c_pinned_ok"));
+            show(HOME_AREA);
+        };
+        try {
+            if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER))
+                lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 0L, 0f, one[0], getMainLooper());
+            else lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 0L, 0f, one[0], getMainLooper());
+        } catch (Exception ex) { toast(t("c_gps_off")); }
+    }
+
+    private long pinnedAt;
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 42 && pinAfterPermission && locationOk()) { pinAfterPermission = false; pinHome(); }
+        else if ((code == 41 || code == 42) && locationOk()) show(HOME_AREA);
     }
 
     // ===================== PANTALLA Y VOZ =====================

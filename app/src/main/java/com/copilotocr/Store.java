@@ -65,6 +65,14 @@ public class Store extends SQLiteOpenHelper {
         p.minRating = d("minRating", p.minRating);
         p.avoidCash = prefs.getBoolean("avoidCash", true);
         p.unverifiedNewRed = prefs.getBoolean("unverifiedNewRed", true);
+        p.commute = prefs.getBoolean("commute", false);
+        p.commuteWeekdays = prefs.getBoolean("commuteWeekdays", true);
+        p.commuteStartMin = prefs.getInt("commuteStartMin", p.commuteStartMin);
+        p.arriveByMin = prefs.getInt("arriveByMin", p.arriveByMin);
+        p.maxExtraMin = prefs.getInt("maxExtraMin", p.maxExtraMin);
+        p.strictAfterDark = prefs.getBoolean("strictAfterDark", true);
+        p.homeLat = Double.longBitsToDouble(prefs.getLong("homeLat", Double.doubleToLongBits(0)));
+        p.homeLng = Double.longBitsToDouble(prefs.getLong("homeLng", Double.doubleToLongBits(0)));
         p.homeTerms = prefs.getString("homeTerms", "");
         p.maxPickupKm = d("maxPickupKm", 0);
         p.maxTripKm = d("maxTripKm", 0);
@@ -89,7 +97,11 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("maintPerKm", (float) p.maintPerKm).putFloat("fixedPerHour", (float) p.fixedPerHour)
                 .putFloat("feePercent", (float) p.feePercent).putFloat("targetPerHour", (float) p.targetPerHour)
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
-                .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed).putString("homeTerms", p.homeTerms)
+                .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed)
+                .putBoolean("commute", p.commute).putBoolean("commuteWeekdays", p.commuteWeekdays)
+                .putInt("commuteStartMin", p.commuteStartMin).putInt("arriveByMin", p.arriveByMin).putInt("maxExtraMin", p.maxExtraMin)
+                .putBoolean("strictAfterDark", p.strictAfterDark)
+                .putLong("homeLat", Double.doubleToLongBits(p.homeLat)).putLong("homeLng", Double.doubleToLongBits(p.homeLng)).putString("homeTerms", p.homeTerms)
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("maxTotalMin", p.maxTotalMin)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
@@ -446,6 +458,16 @@ public class Store extends SQLiteOpenHelper {
     public String learningLog() {
         try { return new String(java.nio.file.Files.readAllBytes(learningFile().toPath()), "UTF-8"); }
         catch (Exception e) { return ""; }
+    }
+
+    /** Average speed of the driver's own trips in the last 30 days (Uber history), for drive-home times. */
+    public double commuteKmh() {
+        List<double[]> ks = new ArrayList<>();
+        try {
+            for (Trips.Trip t : trips(System.currentTimeMillis() - 30L * 86_400_000L, System.currentTimeMillis()))
+                if (!t.cancelled) ks.add(new double[]{t.km, t.seconds});
+        } catch (Exception ignored) {}
+        return Commute.learnedKmh(ks);
     }
 
     // ---------- Geocoding cache ----------

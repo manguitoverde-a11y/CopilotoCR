@@ -247,6 +247,49 @@ public class Evaluation {
         else if (!RISK_DANGER.equals(risk)) risk = RISK_CAUTION;
     }
 
+    /** Camino a casa result, once places are located (null otherwise). */
+    public Commute.Result commute;
+    public String commuteLine;
+
+    /**
+     * Re-judge the offer against the drive home. Danger from zones, riders or cash always stays. Getting home
+     * after the deadline, or ending away from home after dark, turns the card red.
+     */
+    public void applyCommute(Commute.Result r) {
+        commute = r;
+        long km = Math.round(Math.abs(r.closerKm));
+        String when = Commute.clock(r.arriveMin);
+        String tilde = r.approx ? "~" : "";
+        commuteLine = (r.closerKm >= 0.5 ? t("c_closer", km) : r.closerKm <= -0.5 ? t("c_away", km) : t("c_same"))
+                + " · " + (r.extraMin <= 2 ? t("c_no_extra") : "+" + r.extraMin + " min") + " · " + t("c_arrive", tilde + when);
+        boolean late = Commute.LATE.equals(r.kind), dark = Commute.DARK.equals(r.kind);
+        if (late || dark) {
+            riskLines.add(0, late ? t("c_late", tilde + when) : t("c_dark"));
+            warnings.add(0, late ? t("c_late", when) : t("c_dark"));
+            risk = RISK_DANGER;
+            verdict = BAD;
+            top = false;
+            return;
+        }
+        if (RISK_DANGER.equals(risk)) return;
+        switch (r.kind) {
+            case Commute.ON_WAY:
+            case Commute.OK:
+                if (!EXCELLENT.equals(verdict)) verdict = GOOD;
+                break;
+            case Commute.DETOUR:
+                verdict = MARGINAL; top = false;
+                break;
+            default:
+                verdict = BAD; top = false;
+        }
+        if (!RISK_NONE.equals(risk) && EXCELLENT.equals(verdict)) verdict = GOOD;
+    }
+
+    public boolean commuteRed() {
+        return commute != null && (Commute.LATE.equals(commute.kind) || Commute.DARK.equals(commute.kind));
+    }
+
     /** Called once the home distance is known (geocoding runs in the background). */
     public void setHomeDelta(double km) {
         homeDeltaKm = km;
