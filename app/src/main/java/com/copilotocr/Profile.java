@@ -38,6 +38,8 @@ public class Profile {
     public double marginalFraction = 0.65;
     public int minRiderTrips = 10;
     public double minRating = 4.7;
+    /** A new rider WITHOUT Uber's "Verificado" badge = red card. */
+    public boolean unverifiedNewRed = true;
 
     /** Cash trips: red card and "avoid" whatever they pay. */
     public boolean avoidCash = true;

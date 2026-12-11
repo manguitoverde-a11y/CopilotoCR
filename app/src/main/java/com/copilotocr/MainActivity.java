@@ -1284,6 +1284,8 @@ public class MainActivity extends Activity {
         r.setPadding(dp(16), dp(4), dp(8), dp(4));
         EditText minTrips = unitRowH(r, t("min_trips"), String.valueOf(draft.minRiderTrips), t("trips"), false, "trips");
         EditText minRating = unitRowH(r, t("min_rating"), fmt(draft.minRating), "★", true, "rating");
+        Switch unv = switchRow(r, R.drawable.ic_shield, ROSE, t("unverified_red"), t("unverified_red_hint"), draft.unverifiedNewRed, null);
+        unv.setOnCheckedChangeListener((b, checked) -> draft.unverifiedNewRed = checked);
 
         int zc = store.zones().size();
         LinearLayout z = linkRow(R.drawable.ic_pin, t("zones_row"), zc > 0 ? String.valueOf(zc) : t("no_zones"), v -> {

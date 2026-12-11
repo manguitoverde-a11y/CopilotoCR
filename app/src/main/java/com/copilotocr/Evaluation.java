@@ -146,6 +146,11 @@ public class Evaluation {
             if (!RISK_NONE.equals(e.risk) || night) e.risk = RISK_DANGER;
             else e.risk = RISK_CAUTION;
             if (night && RISK_NONE.equals(e.pickupLevel)) e.riskLines.add(e.t("new_rider_night"));
+            // New AND not verified by Uber = red, day or night.
+            if (!o.verified && p.unverifiedNewRed) {
+                e.risk = RISK_DANGER;
+                e.riskLines.add(e.t("new_unverified"));
+            }
         }
         if (o.rating > 0 && o.rating < p.minRating) {
             e.riskLines.add(e.t("low_rating", String.format(Locale.US, "%.2f", o.rating)));
@@ -265,7 +270,7 @@ public class Evaluation {
 
     public String riderLine() {
         Offer o = offer;
-        if (o.riderTrips == 0) return t("rider_new");
+        if (o.riderTrips == 0) return t("rider_new") + (o.verified ? " · ✓ " + t("verified") : "");
         StringBuilder sb = new StringBuilder();
         if (o.rating > 0) sb.append(String.format(Locale.US, "%.2f", o.rating).replace('.', I18n.EN.equals(lang) ? '.' : ','));
         if (o.riderTrips > 0) sb.append(sb.length() > 0 ? " · " : "").append(String.format(Locale.GERMANY, "%,d", o.riderTrips)).append(' ').append(t("trips"));

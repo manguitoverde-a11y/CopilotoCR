@@ -34,6 +34,8 @@ public final class OfferParser {
     private static final Pattern TOTAL = Pattern.compile("(?:^|\\s)" + DUR + "\\s*[•·\\-]\\s*" + N + "\\s*km", CI);
     private static final Pattern PICKUP = Pattern.compile(DUR + "\\s*\\(" + N + "\\s*km\\)\\s*(?:de distancia|away|de dist)", CI);
     private static final Pattern TRIP = Pattern.compile("(?:Viaje|Trip|Viagem)\\s*:?\\s*" + DUR + "\\s*\\(" + N + "\\s*km\\)", CI);
+    /** "Verificado" / "Verified", allowing small OCR slips (verifcado, verificada). */
+    private static final Pattern VERIFIED = Pattern.compile("ver[il1]f[il1]?c?ad[oa]|verified");
     private static final Pattern RATING = Pattern.compile("(\\d[.,]\\d{1,2})\\s*\\((\\d[\\d.,]*)\\)");
     private static final Pattern PRODUCT = Pattern.compile("^(Uber\\s?[A-Za-z]+|Comfort|Flash|Moto[A-Za-z]*|Black|XL)$", CI);
     /** Prefix the reader puts on icon descriptions (contentDescription of nodes without text). */
@@ -179,6 +181,7 @@ public final class OfferParser {
                     o.rating = Text.num(m.group(1));
                     o.riderTrips = (int) Text.money(m.group(2));
                 }
+                if (VERIFIED.matcher(low).find()) o.verified = true;
                 if (CASH.matcher(line).find()) o.cash = true;
                 continue;
             }
@@ -217,7 +220,7 @@ public final class OfferParser {
                 o.riderTrips = (int) Text.money(m.group(2));
             }
             if (low.contains("nuevo usuario") || low.equals("nuevo") || low.contains("new rider")) o.riderTrips = 0;
-            if (low.contains("verificado") || low.contains("verified")) o.verified = true;
+            if (VERIFIED.matcher(low).find()) o.verified = true;
             if (CASH.matcher(line).find()) o.cash = true;
             if (o.product.isEmpty() && PRODUCT.matcher(line).matches()) o.product = line;
         }

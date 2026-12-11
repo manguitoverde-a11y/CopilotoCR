@@ -507,7 +507,7 @@ public class LogicTest {
     @Test public void newRiderAtNightIsRed() {
         Profile p = Profile.defaults(Profile.ELECTRIC);
         Offer o = offer(3000, 20, 8, 0);
-        o.riderTrips = 2;
+        o.riderTrips = 2; o.verified = true;   // verified: amber by day, red at night
         o.pickupLoc = "SAN PABLO - HEREDIA"; o.dropoffLoc = "SANTO DOMINGO - HEREDIA";
         assertEquals(Evaluation.RISK_CAUTION, Evaluation.of(o, p, Collections.emptyList(), 14).risk);
         assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.emptyList(), 22).risk);
@@ -635,5 +635,25 @@ public class LogicTest {
         assertEquals(1837.53, Text.money("1,837.53"), 0.001);
         assertEquals(12500, Text.money("12.500"), 0.001);
         assertEquals("₡1.677", Text.crc(1677.4));
+    }
+
+    @Test public void verifiedBadge() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        Offer o = noBoost(); o.riderTrips = 3; o.verified = false;
+        Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 12);
+        assertEquals(Evaluation.RISK_DANGER, e.risk);          // new + unverified = red, even by day
+        assertFalse(e.top);
+        o.verified = true;
+        assertEquals(Evaluation.RISK_CAUTION, Evaluation.of(o, p, Collections.emptyList(), 12).risk); // verified: amber only
+        o.verified = false; p.unverifiedNewRed = false;
+        assertEquals(Evaluation.RISK_CAUTION, Evaluation.of(o, p, Collections.emptyList(), 12).risk); // switch off
+        // Badge read even when OCR merges it with the surge chip, or misspells it
+        Offer m = OfferParser.parse(java.util.Arrays.asList("UberX", "1.837,53 CRC", "18 min • 5.0 km",
+                "4,86 (8) Verifcado +400,00 CRC incluido", "A 12 min (3.4 km) de distancia", "TREJOS - SAN RAFAEL - ESCAZU",
+                "Viaje: 6 min (1.6 km)", "ESCAZU -ESCAZU"));
+        assertNotNull(m);
+        assertEquals(8, m.riderTrips);
+        assertTrue(m.verified);
+        assertTrue(sample().verified);
     }
 }

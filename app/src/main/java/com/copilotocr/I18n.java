@@ -415,6 +415,9 @@ public final class I18n {
         put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("new_unverified", "Pasajero nuevo y SIN verificar", "New rider and NOT verified", "Passageiro novo e SEM verificação");
+        put("unverified_red", "Nuevo sin verificar = rojo", "New and unverified = red", "Novo sem verificação = vermelho");
+        put("unverified_red_hint", "Si tiene pocos viajes y no tiene el sello Verificado de Uber, la tarjeta sale roja.", "If the rider has few trips and no Uber Verified badge, the card turns red.", "Se tiver poucas viagens e não tiver o selo Verificado da Uber, o cartão fica vermelho.");
         put("new_rider_night", "Pasajero nuevo de noche", "New rider at night", "Passageiro novo à noite");
         put("amber_s", "Zona ámbar desde", "Amber from", "Zona âmbar a partir de");
         put("amber_line", "Ámbar (piénsalo) entre {0} y {1}/h. Menos que eso: rojo claro.", "Amber (think about it) between {0} and {1}/h. Below that: light red.", "Âmbar (pense bem) entre {0} e {1}/h. Abaixo disso: vermelho claro.");

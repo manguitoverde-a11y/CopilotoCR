@@ -64,6 +64,7 @@ public class Store extends SQLiteOpenHelper {
         p.minRiderTrips = prefs.getInt("minRiderTrips", p.minRiderTrips);
         p.minRating = d("minRating", p.minRating);
         p.avoidCash = prefs.getBoolean("avoidCash", true);
+        p.unverifiedNewRed = prefs.getBoolean("unverifiedNewRed", true);
         p.homeTerms = prefs.getString("homeTerms", "");
         p.maxPickupKm = d("maxPickupKm", 0);
         p.maxTripKm = d("maxTripKm", 0);
@@ -88,7 +89,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("maintPerKm", (float) p.maintPerKm).putFloat("fixedPerHour", (float) p.fixedPerHour)
                 .putFloat("feePercent", (float) p.feePercent).putFloat("targetPerHour", (float) p.targetPerHour)
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
-                .putBoolean("avoidCash", p.avoidCash).putString("homeTerms", p.homeTerms)
+                .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed).putString("homeTerms", p.homeTerms)
                 .putFloat("maxPickupKm", (float) p.maxPickupKm).putFloat("maxTripKm", (float) p.maxTripKm)
                 .putInt("maxTotalMin", p.maxTotalMin)
                 .putInt("headingHomeAfter", p.headingHomeAfter).putInt("voiceMode", p.voiceMode)
