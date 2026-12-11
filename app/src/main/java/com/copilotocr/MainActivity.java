@@ -36,16 +36,21 @@ import java.util.function.IntConsumer;
  * or what is switched on; green, amber, red, gold and rainbow keep one meaning each: how good an offer is.
  */
 public class MainActivity extends Activity {
-    private static final int BG = 0xFF0A1A2F, SURFACE = 0xFF10233D, SURFACE2 = 0xFF0C1E35, FIELD = 0xFF0C1E35,
-            LINE = 0xFF1F3657, LINE2 = 0xFF2A4468, SHEET = 0xFF132B4B, TXT = 0xFFEEF1F6, SUB = 0xFFB0B7C0,
-            MINT = 0xFF2BD4A4, AMBER = 0xFFFBBF24, ROSE = 0xFFF87171, MUTED = 0xFF8C97A8,
-            ACCENT = 0xFFDCD0FF, ACCENT_SOFT = 0x1FDCD0FF, GLOW = 0xFF9F8CF0, ON_ACCENT = 0xFF0A1A2F;
+    private static final int BG = 0xFF070B14, SURFACE = 0xFF0F1626, SURFACE2 = 0xFF0B111F, FIELD = 0xFF0B111F,
+            LINE = 0xFF1C2740, LINE2 = 0xFF27365A, SHEET = 0xFF111A2E, TXT = 0xFFF2F5FA, SUB = 0xFF9AA6BD,
+            MINT = 0xFF22C55E, AMBER = 0xFFFACC15, ROSE = 0xFFFF3B30, MUTED = 0xFF6E7A92,
+            ACCENT = 0xFF4D8DFF, ACCENT_SOFT = 0x1F4D8DFF, GLOW = 0xFF22D3EE, ON_ACCENT = 0xFFFFFFFF;
     private static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL),
             REG = Typeface.create("sans-serif", Typeface.NORMAL),
             MED = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final String HOME = "home", SETUP = "setup", VEHICLE = "vehicle", ZONES = "zones",
             HISTORY = "history", MAP = "map", EARN = "earn", AVOID = "avoid", HOME_AREA = "home_area",
-            MORE = "more", GUIDE = "guide";
+            MORE = "more", GUIDE = "guide", DATA = "data", SAFETY = "safety", SETTINGS = "settings";
+    private String dataTab = "trips";
+    private boolean embedded;
+    /** Settings pages save themselves when you leave them. */
+    private Runnable onLeave;
+    private LinearLayout tabBar;
     private org.osmdroid.views.MapView mapView;
     private int mapPeriod = Areas.ALL;
     private static final int NUM = InputType.TYPE_CLASS_NUMBER, DEC = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
@@ -69,9 +74,16 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20), dp(20), dp(20), dp(32));
         scroll.addView(content);
-        setContentView(scroll);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        tabBar = new LinearLayout(this);
+        tabBar.setBackgroundColor(SURFACE);
+        root.addView(tabBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
         // Android 15 draws apps edge to edge: keep content clear of the status and navigation bars.
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             int top, bottom;
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -80,10 +92,16 @@ public class MainActivity extends Activity {
             } else {
                 top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
             }
-            content.setPadding(dp(20), top + dp(16), dp(20), bottom + dp(32));
+            content.setPadding(dp(20), top + dp(16), dp(20), dp(32));
+            tabBar.setPadding(0, dp(8), 0, bottom + dp(10));
             return insets;
         });
         if (!store.configured()) page = SETUP;
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (onLeave != null) { try { onLeave.run(); } catch (Exception ignored) {} }
     }
 
     @Override protected void onResume() {
@@ -160,7 +178,7 @@ public class MainActivity extends Activity {
     private void updateBanner() {
         updateLine = null;
         if (latestBuild() <= Updater.currentBuild(this)) { updateState = null; return; }
-        LinearLayout u = card(content, 0x14DCD0FF, 0x59DCD0FF);
+        LinearLayout u = card(content, 0x144D8DFF, 0x664D8DFF);
         LinearLayout h = hrow(u);
         icon(h, R.drawable.ic_check_circle, ACCENT, 20);
         TextView tt = text(h, t("update_title"), 15, TXT, MED);
@@ -171,19 +189,24 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (!HOME.equals(page)) show(HOME);
+        String parent = parentTab(page);
+        if (!parent.equals(page)) show(parent);
+        else if (!HOME.equals(page)) show(HOME);
         else super.onBackPressed();
     }
 
     private String t(String key, Object... args) { return I18n.t(store.lang(), key, args); }
 
     private void navigate(String p) {
+        if (onLeave != null) { Runnable r = onLeave; onLeave = null; try { r.run(); } catch (Exception ignored) {} }
         draft = store.profile();
         show(p);
     }
 
     private void show(String p) {
+        if (onLeave != null) { Runnable r = onLeave; onLeave = null; try { r.run(); } catch (Exception ignored) {} }
         page = p;
+        embedded = false;
         if (mapView != null) { try { mapView.onDetach(); } catch (Exception ignored) {} mapView = null; }
         if (draft == null) draft = store.profile();
         content.removeAllViews();
@@ -198,8 +221,12 @@ public class MainActivity extends Activity {
             case GUIDE: guide(); break;
             case HISTORY: history(); break;
             case MAP: mapPage(); break;
+            case DATA: dataTab(); break;
+            case SAFETY: safetyTab(); break;
+            case SETTINGS: settingsTab(); break;
             default: home(); break;
         }
+        drawTabs();
         scroll.scrollTo(0, 0);
     }
 
@@ -374,17 +401,19 @@ public class MainActivity extends Activity {
         sw.setChecked(on);
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, 0xFF5B6B82}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{0x809F8CF0, 0xFF1A3050}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{0x804D8DFF, 0xFF1C2740}));
         return sw;
     }
 
     private void backHeader(String title, String subtitle) {
+        if (embedded) return;
+        if (isTab(page)) { tabTitle(title, subtitle); return; }
         LinearLayout back = hrow(content);
         back.setMinimumHeight(dp(44));
         icon(back, R.drawable.ic_back, SUB, 18);
         TextView bt = text(back, t("back").replace("‹", "").trim(), 14, SUB, REG);
         bt.setPadding(dp(4), 0, dp(24), 0);
-        back.setOnClickListener(v -> show(HOME));
+        back.setOnClickListener(v -> show(parentTab(page)));
         TextView tt = text(content, title, 28, TXT, MED);
         tt.setPadding(0, dp(4), 0, 0);
         if (subtitle != null) {
@@ -652,6 +681,7 @@ public class MainActivity extends Activity {
         q.setContentDescription(t("card_guide"));
         q.setOnClickListener(v -> show(GUIDE));
 
+        healthLine();
         updateBanner();
 
         // Status
@@ -760,30 +790,6 @@ public class MainActivity extends Activity {
             open.setOnClickListener(v -> navigate(MAP));
         }
 
-        // Your settings, as questions
-        caps(content, t("your_settings")).setPadding(dp(4), dp(22), 0, 0);
-        String vehSub = draft.isElectric() ? t("tile_vehicle_sub_e", fmt(draft.efficiency))
-                : t("tile_vehicle_sub", t(draft.type), fmt(draft.efficiency));
-        LinearLayout r1 = new LinearLayout(this);
-        content.addView(r1);
-        tile(r1, draft.isElectric() ? R.drawable.ic_bolt : R.drawable.ic_car, t("q_vehicle"), vehSub, true, v -> navigate(VEHICLE));
-        tile(r1, R.drawable.ic_star, t("q_earn"), Text.crc(draft.targetPerHour) + "/h · " + Text.crc(draft.dailyGoal), false, v -> navigate(EARN));
-        LinearLayout r2 = new LinearLayout(this);
-        content.addView(r2);
-        int zc = store.zones().size();
-        tile(r2, R.drawable.ic_shield, t("q_avoid"), (draft.avoidCash ? t("avoid_cash") : "—") + " · " + zc + " " + t("tile_zones").toLowerCase(Locale.ROOT),
-                true, v -> navigate(AVOID));
-        String homeSub = draft.homeTerms.isEmpty() ? "—" : draft.homeTerms.split(",")[0].trim();
-        tile(r2, R.drawable.ic_pin, t("q_home"), homeSub, false, v -> navigate(HOME_AREA));
-
-        linkRow(R.drawable.ic_info, t("card_guide"), null, v -> show(GUIDE));
-        if (moduleShown("keep")) {
-            boolean ok = keepAliveOk();
-            LinearLayout ka = linkRow(R.drawable.ic_shield, t("keep_alive"), ok ? t("all_ready") : t("needs_attention"), v -> navigate(SETUP));
-            ((ImageView) ka.getChildAt(0)).setImageTintList(ColorStateList.valueOf(ok ? MINT : AMBER));
-        }
-        linkRow(R.drawable.ic_voice, t("more"), null, v -> navigate(MORE));
-        linkRow(R.drawable.ic_clock, t("tile_history"), null, v -> navigate(HISTORY));
 
         LinearLayout foot = hrow(content);
         foot.setPadding(dp(4), dp(18), dp(4), 0);
@@ -798,6 +804,202 @@ public class MainActivity extends Activity {
         eh.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         eh.setOnClickListener(v -> editHome());
         text(foot, "Copiloto CR · v" + versionName(), 12, MUTED, REG);
+    }
+
+    /** One line that says whether Copiloto is ready. Tap it to fix what's missing. */
+    private void healthLine() {
+        boolean ok = keepAliveOk();
+        LinearLayout r = hrow(content);
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        r.setBackground(shape(ok ? 0x1422C55E : 0x14FACC15, 14, ok ? 0x4022C55E : 0x66FACC15));
+        ((LinearLayout.LayoutParams) r.getLayoutParams()).topMargin = dp(12);
+        View dot = new View(this);
+        dot.setBackground(shape(ok ? MINT : AMBER, 5, 0));
+        r.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+        TextView tv = text(r, ok ? t("health_ok") : t("health_fix"), 14, TXT, MED);
+        tv.setPadding(dp(10), 0, 0, 0);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!ok) { icon(r, R.drawable.ic_chevron, SUB, 16); r.setOnClickListener(v -> navigate(SETUP)); }
+    }
+
+    // ===================== TABS: Hoy · Datos · Seguridad · Ajustes =====================
+    private static boolean isTab(String p) {
+        return HOME.equals(p) || DATA.equals(p) || SAFETY.equals(p) || SETTINGS.equals(p);
+    }
+
+    private static String parentTab(String p) {
+        switch (p) {
+            case HISTORY: case MAP: return DATA;
+            case ZONES: case AVOID: return SAFETY;
+            case VEHICLE: case EARN: case HOME_AREA: case MORE: case GUIDE: case SETUP: return SETTINGS;
+            default: return isTab(p) ? p : HOME;
+        }
+    }
+
+    private void tabTitle(String title, String subtitle) {
+        TextView tt = text(content, title, 28, TXT, MED);
+        tt.setPadding(0, dp(8), 0, 0);
+        if (subtitle != null) {
+            TextView st = text(content, subtitle, 14, SUB, REG);
+            st.setLineSpacing(0, 1.3f);
+            st.setPadding(0, dp(6), 0, 0);
+        }
+    }
+
+    private void drawTabs() {
+        tabBar.removeAllViews();
+        if (SETUP.equals(page) && !store.configured()) { tabBar.setVisibility(View.GONE); return; }
+        tabBar.setVisibility(View.VISIBLE);
+        String cur = parentTab(page);
+        String[][] tabs = {{HOME, t("tab_today")}, {DATA, t("tab_data")}, {SAFETY, t("tab_safety")}, {SETTINGS, t("tab_settings")}};
+        int[] icons = {R.drawable.ic_house, R.drawable.ic_clock, R.drawable.ic_shield, R.drawable.ic_sliders};
+        for (int i = 0; i < tabs.length; i++) {
+            final String key = tabs[i][0];
+            boolean on = key.equals(cur);
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setGravity(Gravity.CENTER_HORIZONTAL);
+            b.setMinimumHeight(dp(52));
+            View bar = new View(this);
+            if (on) {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ACCENT, GLOW});
+                g.setCornerRadius(dp(2));
+                bar.setBackground(g);
+            }
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(22), dp(3));
+            blp.bottomMargin = dp(6);
+            b.addView(bar, blp);
+            icon(b, icons[i], on ? ACCENT : SUB, 20);
+            TextView l = text(b, tabs[i][1], 11, on ? ACCENT : SUB, on ? MED : REG);
+            l.setPadding(0, dp(3), 0, 0);
+            b.setOnClickListener(v -> { if (!key.equals(page)) navigate(key); });
+            tabBar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+    }
+
+    private void segment(String[][] items, String current, java.util.function.Consumer<String> pick) {
+        LinearLayout seg = hrow(content);
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4));
+        seg.setBackground(shape(SURFACE, 14, LINE));
+        ((LinearLayout.LayoutParams) seg.getLayoutParams()).topMargin = dp(14);
+        for (String[] it : items) {
+            boolean on = it[0].equals(current);
+            TextView b = text(seg, it[1], 14, on ? ON_ACCENT : SUB, on ? MED : REG);
+            b.setGravity(Gravity.CENTER);
+            b.setMinHeight(dp(40));
+            if (on) b.setBackground(shape(ACCENT, 11, 0));
+            b.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            b.setOnClickListener(v -> pick.accept(it[0]));
+        }
+    }
+
+    // ---- Datos: Viajes · Semana · Mapa ----
+    private void dataTab() {
+        tabTitle(t("tab_data"), t("data_sub"));
+        segment(new String[][]{{"trips", t("seg_trips")}, {"week", t("seg_week")}, {"map", t("seg_map")}}, dataTab, k -> { dataTab = k; show(DATA); });
+        embedded = true;
+        try {
+            if ("week".equals(dataTab)) weekModule(store.days(7));
+            else if ("map".equals(dataTab)) mapPage();
+            else history();
+        } finally { embedded = false; }
+    }
+
+    // ---- Seguridad: you decide the risks ----
+    private LinearLayout ruleRow(ViewGroup parent, int res, String title, String hint, String tag) {
+        LinearLayout r = hrow(parent);
+        r.setMinimumHeight(dp(56));
+        icon(r, res, ROSE, 20);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(12), dp(8), dp(8), dp(8));
+        r.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(c, title, 15, TXT, MED);
+        text(c, hint, 13, SUB, REG).setPadding(0, dp(2), 0, 0);
+        TextView tg = text(r, tag, 10, ROSE, MED);
+        tg.setLetterSpacing(0.1f);
+        tg.setPadding(dp(8), dp(3), dp(8), dp(3));
+        tg.setBackground(shape(0x1FFF3B30, 6, 0));
+        return r;
+    }
+
+    private void safetyTab() {
+        tabTitle(t("tab_safety"), t("safety_sub"));
+        note(content, t("autosave")).setPadding(dp(4), dp(10), 0, 0);
+
+        caps(content, t("s_money")).setPadding(dp(4), dp(20), 0, 0);
+        LinearLayout m = card(content, SURFACE, LINE);
+        m.setPadding(dp(16), dp(4), dp(12), dp(4));
+        ruleRow(m, R.drawable.ic_cash_off, t("s_cash"), t("s_cash_hint"), t("always"));
+
+        caps(content, t("s_riders")).setPadding(dp(4), dp(20), 0, 0);
+        LinearLayout r = card(content, SURFACE, LINE);
+        r.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText minTrips = unitRowH(r, t("min_trips"), String.valueOf(draft.minRiderTrips), t("trips"), false, "trips");
+        minTrips.setInputType(NUM);
+        EditText minRating = unitRowH(r, t("min_rating"), fmt(draft.minRating), "★", true, "rating");
+        Switch unv = switchRow(r, R.drawable.ic_shield, ROSE, t("unverified_red"), t("unverified_red_hint"), draft.unverifiedNewRed, null);
+        unv.setOnCheckedChangeListener((b, c) -> draft.unverifiedNewRed = c);
+
+        caps(content, t("s_places")).setPadding(dp(4), dp(20), 0, 0);
+        int zc = store.zones().size();
+        linkRow(R.drawable.ic_pin, t("zones_row"), zc > 0 ? String.valueOf(zc) : t("no_zones"), v -> navigate(ZONES));
+        LinearLayout pl = card(content, SURFACE, LINE);
+        pl.setPadding(dp(16), dp(4), dp(8), dp(4));
+        ruleRow(pl, R.drawable.ic_alert, t("s_uber_alert"), t("s_uber_alert_hint"), t("always"));
+        Switch high = switchRow(pl, R.drawable.ic_info, AMBER, t("s_high_pay"), t("s_high_pay_hint"), draft.checkHighPay, null);
+        high.setOnCheckedChangeListener((b, c) -> draft.checkHighPay = c);
+
+        caps(content, t("s_night")).setPadding(dp(4), dp(20), 0, 0);
+        LinearLayout n = card(content, SURFACE, LINE);
+        n.setPadding(dp(16), dp(4), dp(8), dp(4));
+        EditText nFrom = unitRowH(n, t("s_night_from"), Commute.clock24(draft.nightFromMin), "", false, null);
+        EditText nTo = unitRowH(n, t("s_night_to"), Commute.clock24(draft.nightToMin), "", true, null);
+        note(n, t("s_night_hint")).setPadding(0, dp(4), dp(8), dp(10));
+
+        onLeave = () -> {
+            draft.minRiderTrips = (int) Math.max(0, val(minTrips, 10));
+            draft.minRating = val(minRating, 4.7);
+            int f = Commute.parseClock(nFrom.getText().toString()), to = Commute.parseClock(nTo.getText().toString());
+            if (f >= 0) draft.nightFromMin = f;
+            if (to >= 0) draft.nightToMin = to;
+            store.saveProfile(draft);
+        };
+    }
+
+    // ---- Ajustes: one card per question, each with a sentence of what it's set to ----
+    private void settingsTab() {
+        tabTitle(t("tab_settings"), t("settings_sub"));
+        String veh = draft.isElectric() ? t("tile_vehicle_sub_e", fmt(draft.efficiency)) : t("tile_vehicle_sub", t(draft.type), fmt(draft.efficiency));
+        sentenceCard(draft.isElectric() ? R.drawable.ic_bolt : R.drawable.ic_car, t("q_vehicle"), veh, VEHICLE);
+        sentenceCard(R.drawable.ic_star, t("set_goals"), t("set_goals_s", Text.crc(draft.targetPerHour), Text.crc(draft.dailyGoal)), EARN);
+        String home = draft.homeTerms.isEmpty() ? "—" : draft.homeTerms.split(",")[0].trim();
+        sentenceCard(R.drawable.ic_house, t("set_home"), draft.commute ? t("set_home_c", home, Commute.clock(draft.arriveByMin)) : home, HOME_AREA);
+        sentenceCard(R.drawable.ic_voice, t("more"), t("set_more_s"), MORE);
+        sentenceCard(R.drawable.ic_shield, t("set_system"), keepAliveOk() ? t("all_ready") : t("needs_attention"), SETUP);
+        sentenceCard(R.drawable.ic_info, t("card_guide"), t("card_guide_sub"), GUIDE);
+        linkRow(R.drawable.ic_globe, t("set_lang"), store.lang().toUpperCase(Locale.ROOT), v -> {
+            String cur = store.lang();
+            store.setLang(I18n.ES.equals(cur) ? I18n.EN : I18n.EN.equals(cur) ? I18n.PT : I18n.ES);
+            draft = store.profile();
+            show(SETTINGS);
+        });
+        text(content, "Copiloto CR · v" + versionName(), 12, MUTED, REG).setPadding(dp(4), dp(18), 0, 0);
+    }
+
+    private void sentenceCard(int res, String title, String sentence, String target) {
+        LinearLayout c = card(content, SURFACE, LINE);
+        LinearLayout r = hrow(c);
+        iconBox(r, res, ACCENT, ACCENT_SOFT, 42, 12);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), 0, dp(8), 0);
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(col, title, 16, TXT, MED);
+        TextView s = text(col, sentence, 13, SUB, REG);
+        s.setPadding(0, dp(2), 0, 0);
+        icon(r, R.drawable.ic_chevron, SUB, 16);
+        c.setOnClickListener(v -> navigate(target));
     }
 
     private static String pretty(String area) {
@@ -972,7 +1174,7 @@ public class MainActivity extends Activity {
             if (i > 0) divider(list, 70);
             LinearLayout r = hrow(list);
             r.setPadding(dp(16), dp(14), dp(16), dp(14));
-            if (i == current) r.setBackgroundColor(0x0FDCD0FF);
+            if (i == current) r.setBackgroundColor(0x0F4D8DFF);
             LinearLayout circle = new LinearLayout(this);
             circle.setGravity(Gravity.CENTER);
             if (done[i]) {
@@ -1143,7 +1345,7 @@ public class MainActivity extends Activity {
             draft.feePercent = Math.max(0, val(fee, 0));
             store.saveProfile(draft);
             toast(t("saved"));
-            show(HOME);
+            show(parentTab(page));
         });
     }
 
@@ -1268,7 +1470,7 @@ public class MainActivity extends Activity {
             draft.marginalFraction = Math.max(0.3, Math.min(0.95, val(amber, 65) / 100.0));
             store.saveProfile(draft);
             toast(t("saved"));
-            show(HOME);
+            show(parentTab(page));
         });
     }
 
@@ -1297,7 +1499,7 @@ public class MainActivity extends Activity {
         primary(content, t("save"), v -> {
             saveAvoid(minTrips, minRating);
             toast(t("saved"));
-            show(HOME);
+            show(parentTab(page));
         });
     }
 
@@ -1375,7 +1577,7 @@ public class MainActivity extends Activity {
             if (draft.commute && !locationOk()) requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                     android.Manifest.permission.ACCESS_COARSE_LOCATION}, 41);
             toast(t("saved"));
-            show(HOME);
+            show(parentTab(page));
         });
     }
 
@@ -1468,7 +1670,7 @@ public class MainActivity extends Activity {
         primary(content, t("save"), v -> {
             store.saveProfile(draft);
             toast(t("saved"));
-            show(HOME);
+            show(parentTab(page));
         });
     }
 

@@ -571,8 +571,8 @@ public class LogicTest {
         assertEquals(Evaluation.BAD, e.verdict);
         assertEquals(Evaluation.RISK_DANGER, e.risk);
         assertTrue(e.riskLines.get(0).contains("CASH"));
-        p.avoidCash = false;
-        assertTrue(Evaluation.of(o, p, Collections.emptyList(), 12).isGoodOrBetter());
+        p.avoidCash = false;   // cash is always red now, whatever the switch says
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, Collections.emptyList(), 12).risk);
         assertFalse(sample().cash);
     }
 

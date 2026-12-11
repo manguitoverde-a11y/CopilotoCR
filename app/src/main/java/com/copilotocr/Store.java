@@ -65,6 +65,9 @@ public class Store extends SQLiteOpenHelper {
         p.minRating = d("minRating", p.minRating);
         p.avoidCash = prefs.getBoolean("avoidCash", true);
         p.unverifiedNewRed = prefs.getBoolean("unverifiedNewRed", true);
+        p.nightFromMin = prefs.getInt("nightFromMin", p.nightFromMin);
+        p.nightToMin = prefs.getInt("nightToMin", p.nightToMin);
+        p.checkHighPay = prefs.getBoolean("checkHighPay", true);
         p.commute = prefs.getBoolean("commute", false);
         p.commuteWeekdays = prefs.getBoolean("commuteWeekdays", true);
         p.commuteStartMin = prefs.getInt("commuteStartMin", p.commuteStartMin);
@@ -98,6 +101,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("feePercent", (float) p.feePercent).putFloat("targetPerHour", (float) p.targetPerHour)
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
                 .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed)
+                .putInt("nightFromMin", p.nightFromMin).putInt("nightToMin", p.nightToMin).putBoolean("checkHighPay", p.checkHighPay)
                 .putBoolean("commute", p.commute).putBoolean("commuteWeekdays", p.commuteWeekdays)
                 .putInt("commuteStartMin", p.commuteStartMin).putInt("arriveByMin", p.arriveByMin).putInt("maxExtraMin", p.maxExtraMin)
                 .putBoolean("strictAfterDark", p.strictAfterDark)

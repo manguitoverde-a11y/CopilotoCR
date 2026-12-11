@@ -141,7 +141,7 @@ public class Evaluation {
         if (fewTrips) {
             e.riskLines.add(o.riderTrips == 0 ? e.t("new_rider") : e.t("few_trips", o.riderTrips));
             e.warnings.add(e.t("v_few"));
-            boolean night = hour >= 20 || hour < 5;
+            boolean night = p.isNight(hour);
             // New rider + risk zone, or new rider at night = strongest warning
             if (!RISK_NONE.equals(e.risk) || night) e.risk = RISK_DANGER;
             else e.risk = RISK_CAUTION;
@@ -158,14 +158,12 @@ public class Evaluation {
             e.warnings.add(e.t("v_low"));
         }
 
-        // Cash: hard stop when the driver avoids cash
-        if (o.cash && p.avoidCash) {
+        // Cash is always red (decided Dec 2026): the "avoid cash" switch no longer softens it.
+        if (o.cash) {
             e.riskLines.add(0, e.t("cash"));
             e.warnings.add(0, e.t("v_cash"));
             e.risk = RISK_DANGER;
             e.verdict = BAD;
-        } else if (o.cash) {
-            e.note(e.t("cash_note"));
         }
         // Rule with no exceptions: a warning always wins. Any risk (your zones, Uber's alert zones, new rider,
         // low rating) or any cash trip — even with "avoid cash" off — means no TOP and no rainbow, whatever it pays.
@@ -175,7 +173,7 @@ public class Evaluation {
             if (EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
         }
         // Unusually high pay often means other drivers keep declining that destination
-        e.checkDestination = !warned && e.farePerKm >= topPerKm * 1.3;
+        e.checkDestination = p.checkHighPay && !warned && e.farePerKm >= topPerKm * 1.3;
         return e;
     }
 

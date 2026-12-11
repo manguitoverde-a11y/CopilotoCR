@@ -50,9 +50,11 @@ public class OfferService extends AccessibilityService {
                     + "pick up |picking up|arrived|start trip|swipe to start|buscar|embarque|iniciar corrida", Pattern.CASE_INSENSITIVE);
 
     // Palette (matches the app)
-    private static final int TXT = 0xFFEEF1F5, SUB = 0xFF8B93A1, MINT = 0xFF2BD4A4, AMBER = 0xFFFBBF24,
-            ROSE = 0xFFF87171, TRACK = 0xFF242830, GLASS = 0xF00E1013, DANGER_BG = 0xF2B3261E, SUN = 0xFFF9F871;
-    private static final int[] RAINBOW = {0xFFFF5F6D, 0xFFFFC371, 0xFFF9F871, 0xFF3DDC97, 0xFF38BDF8, 0xFFA78BFA, 0xFFF472B6};
+    // Semáforo vivo (card palette): green, yellow, brown, red; lilac TOP; rainbow for excellent.
+    private static final int TXT = 0xFFF4F6FA, SUB = 0xFFAEB6C4, MINT = 0xFF22C55E, AMBER = 0xFFFACC15,
+            ROSE = 0xFFFF3B30, RED = 0xFFFF3B30, BROWN = 0xFFB07A4A, LILAC = 0xFFB57CFF,
+            TRACK = 0xFF242830, GLASS = 0xF70B0C10, DANGER_BG = 0xF2FF3B30, SUN = 0xFFFACC15;
+    private static final int[] RAINBOW = {0xFFFF5F6D, 0xFFFFC371, 0xFF47E891, 0xFF38BDF8, 0xFFA78BFA};
 
     private WindowManager wm;
     private Store store;
@@ -899,118 +901,118 @@ public class OfferService extends AccessibilityService {
     private void show(Evaluation e) {
         removeCard();
         boolean danger = Evaluation.RISK_DANGER.equals(e.risk);
-        boolean excellent = Evaluation.EXCELLENT.equals(e.verdict);
+        boolean excellent = Evaluation.EXCELLENT.equals(e.verdict) && !danger;
         boolean homeMode = e.headingHome && e.homeDeltaKm != null && e.homeDeltaKm >= 0.5 && e.isGoodOrBetter();
-        int accent = excellent ? SUN : Evaluation.GOOD.equals(e.verdict) ? MINT
-                : Evaluation.MARGINAL.equals(e.verdict) ? AMBER : SUB;
+        // Semáforo vivo: one colour family per verdict. Red is only for what you shouldn't take.
+        int accent = danger ? RED : excellent ? MINT : Evaluation.GOOD.equals(e.verdict) ? MINT
+                : Evaluation.MARGINAL.equals(e.verdict) ? AMBER : BROWN;
         Offer o = e.offer;
 
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
-        inner.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable bg = shape(GLASS, excellent ? 18 : 20);
+        if (!excellent) bg.setStroke(dp(2), Evaluation.RISK_CAUTION.equals(e.risk) && !danger ? AMBER : accent);
+        inner.setBackground(bg);
+
+        // ---- header: verdict word (or the red reason), TOP pill, what you keep ----
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(14), dp(10), dp(14), danger ? dp(10) : dp(2));
+        if (danger) {
+            GradientDrawable hb = new GradientDrawable();
+            hb.setColor(RED);
+            float r = dp(18);
+            hb.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            head.setBackground(hb);
+            boolean cash = o.cash && !e.riskLines.isEmpty() && e.riskLines.get(0).contains("💵");
+            head.addView(icon(e.commuteRed() ? R.drawable.ic_moon : cash ? R.drawable.ic_cash_off : R.drawable.ic_alert, Color.WHITE, 20));
+        }
+        String word = danger ? (e.riskLines.isEmpty() ? e.verdictWord() : e.riskLines.get(0).replace("💵 ", ""))
+                : homeMode ? I18n.t(e.lang, "heading_off").toUpperCase(Locale.ROOT) : e.verdictWord();
+        TextView w = text(word, danger ? 15 : 14, danger ? Color.WHITE : accent, true);
+        w.setLetterSpacing(danger ? 0f : 0.04f);
+        w.setMaxLines(2);
+        w.setPadding(danger ? dp(8) : 0, 0, dp(6), 0);
+        if (excellent) {
+            w.getPaint().setShader(new android.graphics.LinearGradient(0, 0, dp(110), 0, RAINBOW, null, android.graphics.Shader.TileMode.CLAMP));
+        }
+        LinearLayout wordBox = new LinearLayout(this);
+        wordBox.setGravity(Gravity.CENTER_VERTICAL);
+        wordBox.addView(w);
+        if (e.top && !danger) wordBox.addView(topPill(e.lang));
+        head.addView(wordBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView keep = text(Text.crc(e.net), 13, danger ? Color.WHITE : SUB, false);
+        head.addView(keep);
+        inner.addView(head);
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(14), dp(danger ? 10 : 4), dp(14), dp(14));
+        inner.addView(body);
 
         if (danger) {
-            inner.setBackground(shape(DANGER_BG, 20));
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            inner.addView(row);
-            boolean cash = o.cash && !e.riskLines.isEmpty() && e.riskLines.get(0).contains("💵");
-            row.addView(icon(e.commuteRed() ? R.drawable.ic_moon : cash ? R.drawable.ic_cash_off : R.drawable.ic_alert, Color.WHITE, 22));
-            TextView title = text(e.riskLines.isEmpty() ? e.verdictWord() : e.riskLines.get(0).replace("💵 ", ""), 17, Color.WHITE, true);
-            title.setPadding(dp(10), 0, dp(8), 0);
-            row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView amount = text(Text.crc(e.net), 15, Color.WHITE, false);
-            amount.setAlpha(0.85f);
-            row.addView(amount);
-            for (int i = 1; i < e.riskLines.size() && i < 3; i++) {
-                TextView l = text(e.riskLines.get(i), 13, Color.WHITE, false);
-                l.setAlpha(0.9f);
-                l.setPadding(dp(32), dp(4), 0, 0);
-                inner.addView(l);
-            }
-            if (e.commuteLine != null) {
-                TextView cl = text("🏠 " + e.commuteLine, 13, Color.WHITE, true);
-                cl.setPadding(dp(32), dp(4), 0, 0);
-                inner.addView(cl);
-            }
-            routeBlock(inner, e, true);
-        } else {
-            inner.setBackground(shape(excellent ? 0xFF0E1013 : GLASS, excellent ? 18 : 20));
-            if (homeMode) {
-                TextView tag = text(I18n.t(e.lang, "goal_done").toUpperCase(Locale.ROOT) + " · "
-                        + I18n.t(e.lang, "heading_off").toUpperCase(Locale.ROOT), 11, MINT, true);
-                tag.setLetterSpacing(0.08f);
-                tag.setPadding(dp(8), dp(3), dp(8), dp(3));
-                tag.setBackground(shape(0x1F2BD4A4, 8));
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                tp.bottomMargin = dp(8);
-                inner.addView(tag, tp);
-            }
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            inner.addView(row);
-            int ic = homeMode ? R.drawable.ic_house : excellent ? R.drawable.ic_star
-                    : Evaluation.GOOD.equals(e.verdict) ? R.drawable.ic_check_circle
-                    : Evaluation.MARGINAL.equals(e.verdict) ? R.drawable.ic_minus_circle : R.drawable.ic_x_circle;
-            row.addView(icon(ic, homeMode ? MINT : accent, 22));
-            LinearLayout amountBox = new LinearLayout(this);
-            amountBox.setGravity(Gravity.CENTER_VERTICAL);
-            TextView amount = text(Text.crc(e.net), 30, TXT, true);
-            amount.setPadding(dp(10), 0, 0, 0);
-            amountBox.addView(amount);
-            if (e.top) amountBox.addView(topPill(e.lang));
-            row.addView(amountBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            LinearLayout right = new LinearLayout(this);
-            right.setOrientation(LinearLayout.VERTICAL);
-            right.setGravity(Gravity.END);
-            row.addView(right);
-            right.addView(text(o.totalMin + " min · " + Math.round(o.totalKm) + " km", 13, SUB, false));
-            String side = e.sideNote();
-            if (side != null && !side.isEmpty()) {
-                int c = homeMode ? MINT : excellent ? SUN : (e.homeDeltaKm != null && e.homeDeltaKm <= -0.5) ? AMBER : SUB;
-                right.addView(text(side, 13, c, false));
-            }
-            inner.addView(goalBar(e, excellent, homeMode ? MINT : accent));
-            if (e.commuteLine != null) {
-                String k = e.commute.kind;
-                int cc = Commute.ON_WAY.equals(k) || Commute.OK.equals(k) ? MINT : Commute.DETOUR.equals(k) ? AMBER : SUB;
-                LinearLayout cr = new LinearLayout(this);
-                cr.setGravity(Gravity.CENTER_VERTICAL);
-                cr.setPadding(dp(8), dp(5), dp(10), dp(5));
-                cr.setBackground(shape((cc & 0x00FFFFFF) | 0x24000000, 9));
-                cr.addView(icon(R.drawable.ic_house, cc, 14));
-                TextView ct = text(e.commuteLine, 13, cc, true);
-                ct.setPadding(dp(6), 0, 0, 0);
-                cr.addView(ct);
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp.topMargin = dp(8);
-                inner.addView(cr, clp);
-            }
-            routeBlock(inner, e, false);
-            if (e.checkDestination) {
-                LinearLayout cd = new LinearLayout(this);
-                cd.setGravity(Gravity.CENTER_VERTICAL);
-                cd.setPadding(0, dp(8), 0, 0);
-                cd.addView(icon(R.drawable.ic_info, AMBER, 14));
-                TextView ct = text(I18n.t(e.lang, "check_dest"), 13, AMBER, true);
-                ct.setPadding(dp(6), 0, 0, 0);
-                cd.addView(ct);
-                inner.addView(cd);
-            }
-            // Rider line
-            boolean riderFlag = Evaluation.RISK_CAUTION.equals(e.risk);
-            LinearLayout rider = new LinearLayout(this);
-            rider.setGravity(Gravity.CENTER_VERTICAL);
-            rider.setPadding(0, dp(10), 0, 0);
-            rider.addView(icon(R.drawable.ic_star, riderFlag ? AMBER : SUB, 13));
-            TextView rt = text(riderFlag && !e.riskLines.isEmpty() ? e.riskLines.get(0) : e.riderLine(), 12, riderFlag ? AMBER : SUB, false);
-            rt.setPadding(dp(6), 0, 0, 0);
-            rider.addView(rt);
-            inner.addView(rider);
+            for (int i = 1; i < e.riskLines.size() && i < 3; i++) body.addView(text("⚠ " + e.riskLines.get(i), 13, RED, true));
         }
+        // ---- big number: per hour, with trip size on the right ----
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.BOTTOM);
+        TextView big = text(Text.crc(e.netPerHour), 28, TXT, true);
+        row.addView(big);
+        TextView ph = text(" /h", 14, SUB, false);
+        ph.setPadding(0, 0, 0, dp(4));
+        row.addView(ph, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.END);
+        right.addView(text(o.totalMin + " min · " + Math.round(o.totalKm) + " km", 13, SUB, false));
+        String side = e.sideNote();
+        if (side != null && !side.isEmpty() && e.commuteLine == null) {
+            int c = homeMode ? MINT : (e.homeDeltaKm != null && e.homeDeltaKm <= -0.5) ? AMBER : SUB;
+            right.addView(text(side, 12, c, false));
+        }
+        row.addView(right);
+        body.addView(row);
+        if (!danger) body.addView(goalBar(e, excellent, accent));
+
+        if (e.commuteLine != null) {
+            String k = e.commute.kind;
+            int cc = danger ? RED : Commute.ON_WAY.equals(k) || Commute.OK.equals(k) ? MINT : Commute.DETOUR.equals(k) ? AMBER : BROWN;
+            LinearLayout cr = new LinearLayout(this);
+            cr.setGravity(Gravity.CENTER_VERTICAL);
+            cr.setPadding(dp(8), dp(5), dp(10), dp(5));
+            cr.setBackground(shape((cc & 0x00FFFFFF) | 0x24000000, 9));
+            cr.addView(icon(R.drawable.ic_house, cc, 14));
+            TextView ct = text(e.commuteLine, 13, cc, true);
+            ct.setPadding(dp(6), 0, 0, 0);
+            cr.addView(ct);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = dp(8);
+            body.addView(cr, clp);
+        }
+        routeBlock(body, e, false);
+        if (e.checkDestination && !danger) {
+            LinearLayout cd = new LinearLayout(this);
+            cd.setGravity(Gravity.CENTER_VERTICAL);
+            cd.setPadding(0, dp(8), 0, 0);
+            cd.addView(icon(R.drawable.ic_info, AMBER, 14));
+            TextView ct = text(I18n.t(e.lang, "check_dest"), 13, AMBER, true);
+            ct.setPadding(dp(6), 0, 0, 0);
+            cd.addView(ct);
+            body.addView(cd);
+        }
+        // Rider line
+        boolean riderFlag = Evaluation.RISK_CAUTION.equals(e.risk);
+        LinearLayout rider = new LinearLayout(this);
+        rider.setGravity(Gravity.CENTER_VERTICAL);
+        rider.setPadding(0, dp(8), 0, 0);
+        rider.addView(icon(R.drawable.ic_star, riderFlag ? AMBER : SUB, 13));
+        TextView rt = text(riderFlag && !e.riskLines.isEmpty() ? e.riskLines.get(0) : e.riderLine(), 12, riderFlag ? AMBER : SUB, false);
+        rt.setPadding(dp(6), 0, 0, 0);
+        rider.addView(rt);
+        body.addView(rider);
 
         View root = inner;
-        if (excellent && !danger) {
+        if (excellent) {
             FrameLayout frame = new FrameLayout(this);
             GradientDrawable rainbow = new GradientDrawable(GradientDrawable.Orientation.TL_BR, RAINBOW);
             rainbow.setCornerRadius(dp(20));
@@ -1018,10 +1020,6 @@ public class OfferService extends AccessibilityService {
             frame.setPadding(dp(2), dp(2), dp(2), dp(2));
             frame.addView(inner);
             root = frame;
-        } else if (!danger && homeMode) {
-            ((GradientDrawable) inner.getBackground()).setStroke(dp(1), 0x802BD4A4);
-        } else if (Evaluation.RISK_CAUTION.equals(e.risk)) {
-            ((GradientDrawable) inner.getBackground()).setStroke(dp(2), AMBER);
         }
         card = root;
         WindowManager.LayoutParams lp = overlayParams();
@@ -1134,13 +1132,13 @@ public class OfferService extends AccessibilityService {
 
     /** Gold "TOP" tag: a good deal by market standards, whatever the driver's settings. */
     private View topPill(String lang) {
-        TextView tv = text(I18n.t(lang, "top"), 11, 0xFF1A1405, true);
-        tv.setLetterSpacing(0.12f);
-        tv.setPadding(dp(7), dp(2), dp(7), dp(2));
-        tv.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFDE68A, 0xFFF59E0B}));
-        ((GradientDrawable) tv.getBackground()).setCornerRadius(dp(6));
+        TextView tv = text("★ " + I18n.t(lang, "top"), 9, Color.WHITE, true);
+        tv.setLetterSpacing(0.06f);
+        tv.setSingleLine(true);
+        tv.setPadding(dp(6), dp(2), dp(6), dp(2));
+        tv.setBackground(shape(LILAC, 999));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = dp(8);
+        lp.leftMargin = dp(4);
         tv.setLayoutParams(lp);
         return tv;
     }

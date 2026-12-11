@@ -41,6 +41,16 @@ public class Profile {
     /** A new rider WITHOUT Uber's "Verificado" badge = red card. */
     public boolean unverifiedNewRed = true;
 
+    /** "Night" for rider rules: new rider at night = red. Minutes of the day, default 20:00 → 5:00. */
+    public int nightFromMin = 20 * 60, nightToMin = 5 * 60;
+    /** Warn when an offer pays far above normal (others may be declining that destination). */
+    public boolean checkHighPay = true;
+
+    public boolean isNight(int hour) {
+        int m = hour * 60;
+        return nightFromMin > nightToMin ? (m >= nightFromMin || m < nightToMin) : (m >= nightFromMin && m < nightToMin);
+    }
+
     // ---- Camino a casa ----
     public boolean commute = false;
     /** Weekdays only. */

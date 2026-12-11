@@ -29,8 +29,8 @@ public final class I18n {
     static {
         // ---------- offer card ----------
         put("good", "BUENO", "GOOD", "BOM");
-        put("marginal", "REGULAR", "MARGINAL", "REGULAR");
-        put("bad", "MALO", "BAD", "RUIM");
+        put("marginal", "PIÉNSALO", "THINK IT OVER", "PENSE BEM");
+        put("bad", "NO CONVIENE", "NOT WORTH IT", "NÃO COMPENSA");
         put("detail", "Neto {0} · {1}/km · costos {2}", "Net {0} · {1}/km · costs {2}", "Líquido {0} · {1}/km · custos {2}");
         put("pickup_share", "La recogida es {0}% de la distancia", "Pickup is {0}% of the distance", "A busca é {0}% da distância");
         put("boost", "Incluye {0} de bono", "Includes {0} boost", "Inclui {0} de bônus");
@@ -415,6 +415,40 @@ public final class I18n {
         put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("health_ok", "Todo listo. Lee tus ofertas, aunque uses Waze.", "All set. Reading your offers, even over Waze.", "Tudo pronto. Lendo suas ofertas, mesmo com o Waze.");
+        put("health_fix", "Falta algo para leer tus ofertas. Toca aquí.", "Something's missing to read your offers. Tap here.", "Falta algo para ler suas ofertas. Toque aqui.");
+        put("tab_today", "Hoy", "Today", "Hoje");
+        put("tab_data", "Datos", "Data", "Dados");
+        put("tab_safety", "Seguridad", "Safety", "Segurança");
+        put("tab_settings", "Ajustes", "Settings", "Ajustes");
+        put("data_sub", "Tus viajes reales, tu semana y dónde pagan mejor.", "Your real trips, your week and where it pays best.", "Suas viagens reais, sua semana e onde paga melhor.");
+        put("seg_trips", "Viajes", "Trips", "Viagens");
+        put("seg_week", "Semana", "Week", "Semana");
+        put("seg_map", "Mapa", "Map", "Mapa");
+        put("safety_sub", "Tú decides qué es riesgo. Lo rojo le gana a todo, pague lo que pague.", "You decide what's risky. Red beats everything, whatever it pays.", "Você decide o que é risco. Vermelho vence tudo, pague o que pagar.");
+        put("autosave", "Se guarda solo al salir.", "Saves itself when you leave.", "Salva sozinho ao sair.");
+        put("always", "SIEMPRE", "ALWAYS", "SEMPRE");
+        put("s_money", "DINERO", "MONEY", "DINHEIRO");
+        put("s_cash", "Efectivo", "Cash", "Dinheiro em espécie");
+        put("s_cash_hint", "Si el pasajero paga en efectivo, la tarjeta sale roja.", "If the rider pays cash, the card turns red.", "Se o passageiro paga em dinheiro, o cartão fica vermelho.");
+        put("s_riders", "PASAJEROS", "RIDERS", "PASSAGEIROS");
+        put("s_places", "LUGARES", "PLACES", "LUGARES");
+        put("s_uber_alert", "Zonas de alerta de Uber", "Uber's alert zones", "Zonas de alerta da Uber");
+        put("s_uber_alert_hint", "Si Uber marca la dirección, la tarjeta sale roja.", "If Uber flags the address, the card turns red.", "Se a Uber marca o endereço, o cartão fica vermelho.");
+        put("s_high_pay", "Paga demasiado bien", "Pays too well", "Paga bem demais");
+        put("s_high_pay_hint", "Avisa cuando paga muy por encima de lo normal: revisa el destino.", "Warns when it pays far above normal: check the destination.", "Avisa quando paga muito acima do normal: confira o destino.");
+        put("s_night", "NOCHE", "NIGHT", "NOITE");
+        put("s_night_from", "La noche empieza", "Night starts", "A noite começa");
+        put("s_night_to", "La noche termina", "Night ends", "A noite termina");
+        put("s_night_hint", "De noche, un pasajero nuevo sale rojo. Camino a casa usa la hora real en que oscurece.", "At night a new rider is red. Way home uses the real time it gets dark.", "À noite, passageiro novo fica vermelho. O Caminho de casa usa a hora real em que escurece.");
+        put("settings_sub", "Cómo decide Copiloto si una oferta te sirve.", "How Copiloto decides if an offer works for you.", "Como o Copiloto decide se uma oferta serve para você.");
+        put("set_goals", "Mis metas", "My goals", "Minhas metas");
+        put("set_goals_s", "Quieres {0}/h y {1} al día.", "You want {0}/h and {1} a day.", "Você quer {0}/h e {1} por dia.");
+        put("set_home", "Mi zona y camino a casa", "My area and way home", "Minha zona e caminho de casa");
+        put("set_home_c", "{0} · en casa antes de {1}", "{0} · home before {1}", "{0} · em casa antes de {1}");
+        put("set_more_s", "Burbuja, voz y recordatorios.", "Bubble, voice and reminders.", "Bolha, voz e lembretes.");
+        put("set_system", "Sistema", "System", "Sistema");
+        put("set_lang", "Idioma", "Language", "Idioma");
         put("c_title", "Camino a casa", "Way home", "Caminho de casa");
         put("c_title_hint", "De lunes a viernes, cada oferta se mide contra tu vuelta a casa.", "Weekdays: every offer is judged against your drive home.", "Seg a sex: cada oferta é medida contra a volta para casa.");
         put("c_from", "Se enciende desde", "Turns on from", "Liga a partir de");
