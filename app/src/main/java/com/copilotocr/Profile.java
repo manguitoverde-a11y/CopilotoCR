@@ -31,6 +31,8 @@ public class Profile {
     public boolean showBubble = true;
     /** Reminder when the in-trip screen stays up long after the trip should have ended. On by default. */
     public boolean remindEnd = true;
+    /** Modo turno: while connected in Uber, read the screen whatever app is in front. On by default. */
+    public boolean shiftMode = true;
     /** Below target but at least this fraction of it = "marginal". */
     /** Amber ("think about it") starts at this share of the hourly goal; below it, light red. */
     public double marginalFraction = 0.65;

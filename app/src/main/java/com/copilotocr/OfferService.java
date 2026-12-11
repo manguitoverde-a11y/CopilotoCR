@@ -86,8 +86,8 @@ public class OfferService extends AccessibilityService {
         });
         KeepAlive.scheduleWatchdog(this);
         store.setDiag("connected", stamp());
-        handler.removeCallbacks(ocrTick);
-        handler.postDelayed(ocrTick, 1500);
+        instance = this;
+        wake();
     }
 
     /**
@@ -96,18 +96,56 @@ public class OfferService extends AccessibilityService {
      */
     private final Runnable ocrTick = new Runnable() {
         @Override public void run() {
+            long now = SystemClock.uptimeMillis();
             try {
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-                boolean onUber = (pm == null || pm.isInteractive()) && uberOnScreen();
+                boolean awake = pm == null || pm.isInteractive();
+                boolean onUber = awake && uberOnScreen();
                 updateBubble(onUber);
-                boolean onHistory = SystemClock.uptimeMillis() - lastHistoryAt < 3000;
-                if (onUber && !uberOffline && !onHistory) requestOcr(SystemClock.uptimeMillis());
-                else traceOcr(!onUber ? "paused: Uber not on screen" : uberOffline ? "paused: Uber says offline" : "paused: trip history");
+                boolean onHistory = now - lastHistoryAt < 3000;
+                Profile p = store.profile();
+                if (onUber && !uberOffline && !onHistory) {
+                    shiftReading = false;
+                    requestOcr(now);
+                } else if (awake && p.shiftMode && statusKnown && !uberOffline && !onHistory) {
+                    // Modo turno: connected in Uber but another app in front (Waze, WhatsApp…): read the whole
+                    // screen every 3 s. Only Uber offers are kept; everything else is thrown away.
+                    if (now - lastOcrAt >= 3000) { shiftReading = true; uberOverlay = true; requestOcr(now); }
+                } else {
+                    traceOcr(!awake ? "paused: screen off" : uberOffline ? "paused: Uber says offline"
+                            : onHistory ? "paused: trip history" : "paused: Uber not on screen");
+                }
                 watchTrip(TripWatch.NONE, null, "tick");
             } catch (Throwable ignored) {}
-            handler.postDelayed(this, 1500);
+            // Copiloto sleeps when Uber isn't in use: offline, or nothing from Uber for 10 minutes.
+            // The next thing Uber does (opening, going online, a notification) wakes it again.
+            boolean inTrip = tripWatch.inTripSince > 0; // keep watching so the end-of-trip reminder can fire
+            boolean idle = !inTrip && ((statusKnown && uberOffline) || now - lastUberEvent > 10 * 60_000L);
+            if (idle) { tickRunning = false; updateBubble(false); traceOcr("asleep: Uber not in use"); }
+            else handler.postDelayed(this, 1500);
         }
     };
+
+    private boolean tickRunning, shiftReading;
+    private long lastUberEvent = SystemClock.uptimeMillis();
+
+    /** Wakes the reader (Uber did something). */
+    void wake() {
+        lastUberEvent = SystemClock.uptimeMillis();
+        if (!tickRunning) {
+            tickRunning = true;
+            handler.removeCallbacks(ocrTick);
+            handler.postDelayed(ocrTick, 300);
+        }
+    }
+
+    /** Uber posted a notification (a new trip request while another app is in front): read right away. */
+    void onUberNotification() {
+        lastUberWindowEvent = SystemClock.uptimeMillis();
+        wake();
+    }
+
+    static OfferService instance;
 
     /** Last time Uber opened or changed a window (not just redrew its map): offers arrive this way. */
     private long lastUberWindowEvent;
@@ -149,9 +187,9 @@ public class OfferService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
-            if (event != null && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                    && event.getPackageName() != null && UBER_DRIVER.contentEquals(event.getPackageName())) {
-                lastUberWindowEvent = SystemClock.uptimeMillis();
+            if (event != null && event.getPackageName() != null && UBER_DRIVER.contentEquals(event.getPackageName())) {
+                if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastUberWindowEvent = SystemClock.uptimeMillis();
+                wake();
             }
             handle(event);
         } catch (Throwable t) {
@@ -437,11 +475,14 @@ public class OfferService extends AccessibilityService {
                                 ? Integer.compare(a.bounds.top, b.bounds.top) : Integer.compare(a.bounds.left, b.bounds.left));
                         List<String> texts = new ArrayList<>();
                         for (Item it : items) texts.add(it.text);
-                        watchTrip(TripWatch.state(texts), texts, "ocr");
+                        // Reading another app's screen (Modo turno): only an Uber offer may be used or kept
+                        if (!shiftReading) watchTrip(TripWatch.state(texts), texts, "ocr");
                         Offer offer = OfferParser.parse(texts);
                         String joined = String.join(" ", texts);
                         // Map bubbles ("+250 CRC") are not an offer: needs the card's own words
                         boolean offerLike = joined.contains("distancia") || joined.contains("Viaje:") || joined.matches("(?s).*\\d\\s*min\\s*[•·].*km.*");
+                        // Another app's screen (a chat…) must look unmistakably like an Uber offer before any of it is kept
+                        if (shiftReading) offerLike = joined.contains("de distancia") && joined.contains("Viaje");
                         if (offerLike) store.setDiag("raw", stamp() + "\n" + String.join("\n", texts));
                         lastOcrLooksLikeOffer = offer == null && offerLike;
                         if (lastOcrLooksLikeOffer && store.profile().learningMode) {
@@ -1133,6 +1174,7 @@ public class OfferService extends AccessibilityService {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(ocrTick);
+        instance = null;
         hide();
         hidePill.run();
         if (bubble != null) { try { wm.removeView(bubble); } catch (Exception ignored) {} bubble = null; }

@@ -423,6 +423,18 @@ public final class I18n {
                 "Offers that miss your goal but come close show amber: worth a thought if you've been waiting a while or they head home. Below this %, light red: not worth it.",
                 "Ofertas que não atingem a meta mas chegam perto saem em âmbar: vale pensar se você está esperando há tempo ou se aproximam de casa. Abaixo desta %, vermelho claro: não vale a pena.");
         put("h_amber_ex", "Meta ₡5.000/h con 65%: ámbar entre ₡3.250 y ₡5.000/h.", "Goal ₡5,000/h at 65%: amber between ₡3,250 and ₡5,000/h.", "Meta ₡5.000/h com 65%: âmbar entre ₡3.250 e ₡5.000/h.");
+        put("shift_mode", "Modo turno", "Shift mode", "Modo turno");
+        put("shift_mode_sub", "Lee ofertas aunque uses Waze o WhatsApp", "Reads offers even while you use Waze or WhatsApp", "Lê ofertas mesmo usando Waze ou WhatsApp");
+        put("h_shift_t", "Modo turno", "Shift mode", "Modo turno");
+        put("h_shift", "Mientras Uber diga que estás conectado, Copiloto lee la pantalla aunque tengas otra app delante (Waze, WhatsApp, música), cada 3 segundos. Solo usa y guarda lo que parece una oferta de Uber: lo demás se descarta al instante. Al desconectarte en Uber, o si no usas Uber por 10 minutos, Copiloto se duerme solo y despierta cuando Uber vuelve.",
+                "While Uber says you're connected, Copiloto reads the screen even with another app in front (Waze, WhatsApp, music), every 3 seconds. It only uses and keeps what looks like an Uber offer: everything else is thrown away at once. When you go offline in Uber, or don't use Uber for 10 minutes, Copiloto goes to sleep by itself and wakes when Uber is back.",
+                "Enquanto a Uber disser que você está online, o Copiloto lê a tela mesmo com outro app na frente (Waze, WhatsApp, música), a cada 3 segundos. Só usa e guarda o que parece uma oferta da Uber: o resto é descartado na hora. Ao ficar offline na Uber, ou sem usar a Uber por 10 minutos, o Copiloto dorme sozinho e acorda quando a Uber volta.");
+        put("notif_title", "Avisos de Uber (más rápido)", "Uber notifications (faster)", "Avisos da Uber (mais rápido)");
+        put("notif_off", "Dar permiso", "Give permission", "Dar permissão");
+        put("h_notif_t", "Avisos de Uber", "Uber notifications", "Avisos da Uber");
+        put("h_notif", "Con este permiso, cuando Uber manda un aviso de viaje nuevo, Copiloto lee la pantalla al instante, aunque estés en otra app. Solo mira los avisos de Uber y solo que llegaron: no guarda nada de ellos. En la lista, activa «Copiloto CR».",
+                "With this permission, when Uber sends a new-trip notification, Copiloto reads the screen at once, even in another app. It only looks at Uber's notifications and only that they arrived: it keeps nothing from them. In the list, turn on “Copiloto CR”.",
+                "Com esta permissão, quando a Uber manda um aviso de viagem nova, o Copiloto lê a tela na hora, mesmo em outro app. Só olha os avisos da Uber e só que chegaram: não guarda nada deles. Na lista, ative «Copiloto CR».");
         put("display", "Pantalla", "Screen", "Tela");
         put("bubble", "Burbuja de estado", "Status bubble", "Bolha de status");
         put("bubble_hint", "Un punto pequeño en el borde mientras Uber está abierto. Verde: leyendo. Gris: Uber desconectado. Ámbar: no puede leer la pantalla.",

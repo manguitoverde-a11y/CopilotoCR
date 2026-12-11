@@ -583,6 +583,11 @@ public class MainActivity extends Activity {
         return tv;
     }
 
+    private boolean notificationsAllowed() {
+        String flat = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return flat != null && flat.contains(getPackageName());
+    }
+
     private boolean moduleShown(String key) { return !("," + store.getStr("hiddenModules", "") + ",").contains("," + key + ","); }
 
     private static final String[] MODULES = {"today", "week", "heading", "map", "keep"};
@@ -1350,6 +1355,17 @@ public class MainActivity extends Activity {
         divider(c, 0);
         Switch rem = switchRow(c, R.drawable.ic_clock, ACCENT, t("remind_end"), null, draft.remindEnd, "remind");
         rem.setOnCheckedChangeListener((b, checked) -> draft.remindEnd = checked);
+        divider(c, 0);
+        Switch shift = switchRow(c, R.drawable.ic_car, ACCENT, t("shift_mode"), t("shift_mode_sub"), draft.shiftMode, "shift");
+        shift.setOnCheckedChangeListener((b, checked) -> draft.shiftMode = checked);
+
+        // Faster trigger: Uber's own notifications
+        boolean notif = notificationsAllowed();
+        LinearLayout nr = linkRow(R.drawable.ic_bolt, t("notif_title"), notif ? t("all_ready") : t("notif_off"), v -> {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) {}
+        });
+        ((ImageView) nr.getChildAt(0)).setImageTintList(ColorStateList.valueOf(notif ? MINT : AMBER));
+        helpButton(nr, "notif");
 
         LinearLayout vh = hrow(content);
         vh.setPadding(dp(4), dp(22), 0, 0);
