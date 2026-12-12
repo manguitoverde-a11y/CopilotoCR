@@ -984,24 +984,25 @@ public class OfferService extends AccessibilityService {
         // ---- big number: real money you keep from THIS trip (₡/h only decides the colour) ----
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.BOTTOM);
-        TextView big = text(Text.crc(e.net), 30, TXT, true);
+        // Rounded DOWN to the hundred: easy to read at a glance, and never promises more than you get
+        double shown = e.net >= 0 ? Math.floor(e.net / 100) * 100 : -Math.ceil(-e.net / 100) * 100;
+        TextView big = text(Text.crc(shown), 30, TXT, true);
         row.addView(big);
-        TextView ph = text(" " + I18n.t(e.lang, "kept"), 14, SUB, false);
-        ph.setPadding(0, 0, 0, dp(4));
-        row.addView(ph, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setGravity(Gravity.END);
-        right.addView(text(o.totalMin + " min · " + Math.round(o.totalKm) + " km", 15, TXT, false));
+        TextView ph = text(" " + I18n.t(e.lang, "kept"), 30, TXT, true);
+        ph.setSingleLine(true);
+        row.addView(ph);
+        body.addView(row);
+        // Time and distance on their own line, so the big amount always fits
+        body.addView(text(o.totalMin + " min · " + Math.round(o.totalKm) + " km", 16, SUB, false));
         String side = e.sideNote();
         // Only a reason worth reading while driving (a limit you set, closer/further from home), never surge info
         boolean bad = Evaluation.BAD.equals(e.verdict) || Evaluation.MARGINAL.equals(e.verdict);
         if (side != null && !side.isEmpty() && e.commuteLine == null && (bad || e.homeDeltaKm != null) && !side.contains("surge") && !side.contains("dinámica") && !side.contains("dinâmica")) {
             int c = homeMode ? MINT : (e.homeDeltaKm != null && e.homeDeltaKm <= -0.5) ? AMBER : SUB;
-            right.addView(text(side, 12, c, false));
+            TextView sn = text(side, 13, c, false);
+            sn.setPadding(0, dp(2), 0, 0);
+            body.addView(sn);
         }
-        row.addView(right);
-        body.addView(row);
 
         if (e.commuteLine != null) {
             String k = e.commute.kind;
