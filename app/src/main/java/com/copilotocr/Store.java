@@ -200,6 +200,18 @@ public class Store extends SQLiteOpenHelper {
         return getWritableDatabase().insert("offers", null, v);
     }
 
+    /** Rewrites a history row after a second reading completed the same offer. */
+    public void updateLog(long id, Evaluation e) {
+        Offer o = e.offer;
+        ContentValues v = new ContentValues();
+        v.put("rating", o.rating); v.put("rider_trips", o.riderTrips);
+        v.put("pickup_loc", o.pickupLoc); v.put("dropoff_loc", o.dropoffLoc);
+        v.put("boost", o.boost); v.put("product", o.product);
+        v.put("net", e.net); v.put("net_per_hour", e.netPerHour);
+        v.put("verdict", e.verdict); v.put("risk", e.risk); v.put("risk_text", String.join("; ", e.riskLines));
+        getWritableDatabase().update("offers", v, "id = ?", new String[]{String.valueOf(id)});
+    }
+
     /** {farePerKm, hourOfDay} of the last offers, for the market "top" bar. */
     public List<double[]> marketHistory() {
         List<double[]> out = new ArrayList<>();
@@ -357,7 +369,7 @@ public class Store extends SQLiteOpenHelper {
             Profile pr = profile();
             double cpk = pr.energyCostPerKm() + pr.maintPerKm;
             for (Trips.Trip t : real) {
-                if (t.cancelled) { paid += t.amount; continue; } // cancellation fees count, no driving cost
+                if (t.cancelled || t.isBonus()) { paid += t.amount; continue; } // cancellation fees and incentives count, no driving cost, not a trip
                 done++;
                 paid += t.amount;
                 double cost = -1;

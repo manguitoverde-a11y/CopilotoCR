@@ -752,4 +752,42 @@ public class LogicTest {
         for (int i = 0; i < 6; i++) many.add(new double[]{10, 2400});   // 15 km/h
         assertEquals(15, Commute.learnedKmh(many), 0.01);
     }
+
+    // ---------- Dec 11 log: same offer read mid-animation ----------
+    @Test public void secondReadingCompletesTheSameOffer() {
+        Offer first = OfferParser.parse(java.util.Arrays.asList("UberX", "2.454 CRC", "4,94 (287) Verificado", "+300,00 CRC incluido",
+                "A Menos de 1 min (0.1 km) de distancia", "Viaje: 9 min (2.7 km)", "ALAJUELA - ALAJUELA"));
+        Offer second = OfferParser.parse(java.util.Arrays.asList("UberX", "2.454 CRC", "4,94 (287) Verificado", "+300,00 CRC incluido",
+                "A 1 min (0.1 km) de distancia", "RIO SEGUNDO - ALAJUELA", "Viaje: 9 min (2.7 km)", "ALAJUELA - ALAJUELA"));
+        assertNotNull(first); assertNotNull(second);
+        assertTrue(OfferParser.sameOffer(first, second));
+        first.pickupLoc = "";
+        assertTrue(OfferParser.mergeInto(first, second));
+        assertEquals("RIO SEGUNDO - ALAJUELA", first.pickupLoc);
+        assertFalse(OfferParser.mergeInto(first, second));       // nothing new the second time
+        // A garbled destination is replaced by the clean one
+        first.dropoffLoc = "ALAJUELA ALAEA Viajes";
+        assertTrue(OfferParser.mergeInto(first, second));
+        assertEquals("ALAJUELA - ALAJUELA", first.dropoffLoc);
+        // Two different offers that happen to pay the same are NOT merged (17:23 vs 17:24, both ₡2.454)
+        Offer other = OfferParser.parse(java.util.Arrays.asList("Uber Priority", "2.454 CRC", "4,98 (176)", "+500,00 CRC incluido",
+                "A 2 min (0.5 km) de distancia", "RIO SEGUNDO - ALAJUELA", "Viaje: 13 min (4.3 km)", "A vei 12, LA RIBERA - BELEN"));
+        assertNotNull(other);
+        assertFalse(OfferParser.sameOffer(second, other));
+    }
+
+    @Test public void promotionIsMoneyNotATrip() {
+        Trips.Trip t = new Trips.Trip();
+        t.amount = 10000; t.product = "Promoción";
+        assertTrue(t.isBonus());
+        t.product = "Uber X"; t.km = 2.6; t.seconds = 1043;
+        assertFalse(t.isBonus());
+    }
+
+    @Test public void shortTripsDontTriggerPaysTooWell() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        Offer shortTrip = offer(2454, 9, 3, 0);
+        shortTrip.tripKm = 2.7;
+        assertFalse(Evaluation.of(shortTrip, p, Collections.emptyList(), 17, false, 350).checkDestination);
+    }
 }

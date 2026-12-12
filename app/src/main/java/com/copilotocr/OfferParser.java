@@ -142,6 +142,39 @@ public final class OfferParser {
         return null;
     }
 
+    /**
+     * Same offer read twice? Uber's card slides in, and a screenshot taken mid-animation can miss the top
+     * (pickup) or bottom (destination) lines. Same fare, same pickup/trip minutes and nearly the same trip km
+     * means it's the same offer, not a new one.
+     */
+    public static boolean sameOffer(Offer a, Offer b) {
+        if (a == null || b == null) return false;
+        return Math.abs(a.fare - b.fare) < 1 && a.tripMin == b.tripMin && Math.abs(a.pickupMin - b.pickupMin) <= 1
+                && Math.abs(a.tripKm - b.tripKm) < 0.25;
+    }
+
+    /** A place as Uber prints it: "DISTRICT - CANTON" (or with a street first). */
+    private static boolean wellFormedPlace(String s) {
+        return s != null && s.matches(".*[A-ZÁÉÍÓÚÑ]{3,}\\s*-\\s*[A-ZÁÉÍÓÚÑ]{3,}.*");
+    }
+
+    /** Fills what {@code keep} is missing from a second reading of the same offer. @return true if anything changed. */
+    public static boolean mergeInto(Offer keep, Offer more) {
+        boolean ch = false;
+        if (keep.pickupLoc.isEmpty() && !more.pickupLoc.isEmpty()
+                || !wellFormedPlace(keep.pickupLoc) && wellFormedPlace(more.pickupLoc)) { keep.pickupLoc = more.pickupLoc; ch = true; }
+        if (keep.dropoffLoc.isEmpty() && !more.dropoffLoc.isEmpty()
+                || !wellFormedPlace(keep.dropoffLoc) && wellFormedPlace(more.dropoffLoc)) { keep.dropoffLoc = more.dropoffLoc; ch = true; }
+        if (keep.rating == 0 && more.rating > 0) { keep.rating = more.rating; keep.riderTrips = more.riderTrips; ch = true; }
+        if (!keep.verified && more.verified) { keep.verified = true; ch = true; }
+        if (!keep.cash && more.cash) { keep.cash = true; ch = true; }
+        if (!keep.uberAlertPickup && more.uberAlertPickup) { keep.uberAlertPickup = true; ch = true; }
+        if (!keep.uberAlertDropoff && more.uberAlertDropoff) { keep.uberAlertDropoff = true; ch = true; }
+        if (keep.boost == 0 && more.boost > 0) { keep.boost = more.boost; ch = true; }
+        if (keep.product.isEmpty() && !more.product.isEmpty()) { keep.product = more.product; ch = true; }
+        return ch;
+    }
+
     /** @return the parsed offer, or null if this screen is not an offer card. */
     public static Offer parse(List<String> raw) {
         List<String> lines = new ArrayList<>();

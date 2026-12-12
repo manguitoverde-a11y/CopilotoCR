@@ -64,6 +64,9 @@ public class OfferService extends AccessibilityService {
     private long lastRun;
     private Evaluation current;
     private long currentRowId = -1, offerGoneAt = 0, pendingRowId = -1;
+    /** The last offer written to history, to merge a second reading of it instead of adding a duplicate. */
+    private Offer lastLogged;
+    private long lastLoggedId = -1, lastLoggedAt;
     private final Runnable hideRunnable = this::hide;
 
     /** One visible node: its text (icons are prefixed with OfferParser.ICON) and where it is on screen. */
@@ -305,7 +308,17 @@ public class OfferService extends AccessibilityService {
             return false;
         }
         handler.removeCallbacks(hideRunnable);
-        if (offer.signature().equals(lastSignature) && card != null) return true;
+        long nowMs = System.currentTimeMillis();
+        // Second reading of an offer we already have: complete it (a missing pickup or destination also
+        // means a missed zone check), update the same history row, and never count it twice.
+        boolean again = lastLogged != null && nowMs - lastLoggedAt < 120_000 && OfferParser.sameOffer(lastLogged, offer);
+        if (again) {
+            boolean filled = OfferParser.mergeInto(lastLogged, offer);
+            offer = lastLogged;
+            lastOfferDrop = offer.dropoffLoc;
+            if (!filled && card != null) return true;
+        }
+        if (!again && offer.signature().equals(lastSignature) && card != null) return true;
         lastSignature = offer.signature();
         store.setDiag("offer", stamp() + " · " + Text.crc(offer.fare) + " · " + offer.totalMin + " min · " + source);
 
@@ -317,7 +330,16 @@ public class OfferService extends AccessibilityService {
         anchorTop = uberCardTop(items, offer);
         show(e);
         speak(e.spoken(profile.voiceMode), profile.lang);
-        try { currentRowId = store.log(e); } catch (Exception ex) { currentRowId = -1; }
+        if (again && lastLoggedId > 0) {
+            try { store.updateLog(lastLoggedId, e); } catch (Exception ignored) {}
+            currentRowId = lastLoggedId;
+            if (pendingRowId == lastLoggedId) { pendingRowId = -1; offerGoneAt = 0; }
+        } else {
+            try { currentRowId = store.log(e); } catch (Exception ex) { currentRowId = -1; }
+            lastLogged = offer;
+            lastLoggedId = currentRowId;
+            lastLoggedAt = nowMs;
+        }
 
         if (profile.learningMode) store.appendLearning("OFFER via " + source + "\n" + dump(items, offer));
         if (!"ocr".equals(source)) checkAlertColour(items, offer, profile, goal);
@@ -590,9 +612,17 @@ public class OfferService extends AccessibilityService {
     /** Learning mode: one short line per screen reading, so a missed offer shows whether it was read at all. */
     private String lastOcrTrace = "";
 
+    private final java.util.HashMap<String, Long> traceSeen = new java.util.HashMap<>();
+
     private void traceOcr(String what) {
         if (!store.profile().learningMode || what.equals(lastOcrTrace)) return;
         lastOcrTrace = what;
+        // Asleep/offline states repeat every second while Uber is offline: write each one at most once a minute
+        long now = System.currentTimeMillis();
+        Long seen = traceSeen.get(what);
+        if (seen != null && now - seen < 60_000) return;
+        traceSeen.put(what, now);
+        if (traceSeen.size() > 40) traceSeen.clear();
         store.appendLearning("READ " + stamp() + " " + what);
     }
 

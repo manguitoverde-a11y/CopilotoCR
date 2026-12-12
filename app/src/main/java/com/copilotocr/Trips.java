@@ -25,6 +25,13 @@ public final class Trips {
         public String note = "";   // e.g. "El usuario canceló", "Se volvió a calcular"
 
         public String key() { return ts + "|" + Math.round(amount * 100); }
+
+        /** Incentives and promotions ("Promoción", "Incentivo"): money you earned, but not a trip you drove. */
+        public boolean isBonus() {
+            String p = product.toLowerCase(java.util.Locale.ROOT);
+            return seconds == 0 && km == 0 && amount > 0
+                    && (p.contains("promoci") || p.contains("incentiv") || p.contains("bono") || p.contains("ajuste") || p.contains("promotion"));
+        }
     }
 
     private static final Pattern DAY = Pattern.compile("(?i)^(?:[a-zá-ú]{2,4}\\.?,\\s*)?(\\d{1,2})\\s+de\\s+([a-zá-ú]{3,})");

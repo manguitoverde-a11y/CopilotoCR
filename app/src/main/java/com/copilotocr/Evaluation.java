@@ -173,7 +173,8 @@ public class Evaluation {
             if (EXCELLENT.equals(e.verdict)) e.verdict = GOOD;
         }
         // Unusually high pay often means other drivers keep declining that destination
-        e.checkDestination = p.checkHighPay && !warned && e.farePerKm >= topPerKm * 1.3;
+        // Short trips always look expensive per km (Uber's minimum fare), so only judge trips of 5 km or more
+        e.checkDestination = p.checkHighPay && !warned && o.tripKm >= 5 && e.farePerKm >= topPerKm * 1.3;
         return e;
     }
 

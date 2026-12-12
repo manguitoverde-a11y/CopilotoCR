@@ -92,7 +92,8 @@ public class MainActivity extends Activity {
             } else {
                 top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
             }
-            content.setPadding(dp(20), top + dp(16), dp(20), dp(32));
+            v.setPadding(0, top, 0, 0);
+            content.setPadding(dp(20), dp(16), dp(20), dp(32));
             tabBar.setPadding(0, dp(8), 0, bottom + dp(10));
             return insets;
         });
@@ -433,6 +434,8 @@ public class MainActivity extends Activity {
         String body = "Copiloto CR v" + versionName() + "\n"
                 + "connected: " + store.diag("connected") + "\nseen: " + store.diag("seen")
                 + "\noffer: " + store.diag("offer") + "\nocr: " + store.diag("ocr") + "\nraw: " + store.diag("raw") + "\nerror: " + store.diag("error") + "\ncrash: " + store.diag("crash")
+                + "\ngps: " + store.diag("gps") + "\ncommute: " + store.diag("commute") + "\ngeo: " + store.diag("geo")
+                + "\ncamino a casa: " + (store.profile().commute ? "on" : "off") + (store.profile().homeLat != 0 ? " · casa guardada" : " · casa SIN guardar")
                 + "\n\n" + store.learningLog();
         String name = "copiloto-log-" + new SimpleDateFormat("MMdd-HHmm", Locale.US).format(new Date()) + ".txt";
         try {
@@ -872,6 +875,8 @@ public class MainActivity extends Activity {
             icon(b, icons[i], on ? ACCENT : SUB, 20);
             TextView l = text(b, tabs[i][1], 11, on ? ACCENT : SUB, on ? MED : REG);
             l.setPadding(0, dp(3), 0, 0);
+            l.setGravity(Gravity.CENTER);
+            l.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             b.setOnClickListener(v -> { if (!key.equals(page)) navigate(key); });
             tabBar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
