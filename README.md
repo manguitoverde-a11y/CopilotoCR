@@ -80,10 +80,9 @@ The card appears just above Uber's offer. It uses one colour family per verdict,
 | 🔴 **🌙 DE NOCHE** | You'd get home after your deadline, or it's dark and the trip takes you away from home. |
 | 🟣 **★ TOP** | A badge, not a colour: the offer beats the market. Only shown when there are no warnings. |
 
-Each card shows:
+Each card is meant to be read in a few seconds while driving:
 
-- the **₡/h** in large type;
-- what you keep, in the top-right corner;
+- the **money you actually keep from this trip** in large type (₡/h is only used behind the scenes to pick the colour);
 - total minutes and km;
 - **pickup and destination in bold** (⚠ in yellow or red when one of them is flagged);
 - the rider's rating, trip count and ✓ *Verificado* badge.

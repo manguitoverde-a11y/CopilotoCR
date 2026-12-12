@@ -415,6 +415,7 @@ public final class I18n {
         put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("kept", "limpio", "kept", "líquido");
         put("health_ok", "Todo listo. Lee tus ofertas, aunque uses Waze.", "All set. Reading your offers, even over Waze.", "Tudo pronto. Lendo suas ofertas, mesmo com o Waze.");
         put("health_fix", "Falta algo para leer tus ofertas. Toca aquí.", "Something's missing to read your offers. Tap here.", "Falta algo para ler suas ofertas. Toque aqui.");
         put("tab_today", "Hoy", "Today", "Hoje");
