@@ -977,7 +977,7 @@ public class MainActivity extends Activity {
         }
         embedded = true;
         try {
-            if ("week".equals(dataTab)) weekModule(store.days(7));
+            if ("week".equals(dataTab)) { embedded = false; uberWeek(); embedded = true; weekModule(store.days(7)); }
             else if ("map".equals(dataTab)) mapPage();
             else history();
         } finally { embedded = false; }
@@ -1040,6 +1040,30 @@ public class MainActivity extends Activity {
         TextView b = text(t, big, 18, TXT, MED);
         b.setSingleLine(true);
         text(t, label, 11, SUB, REG);
+    }
+
+    /** Uber's own weekly summary, with the money split out (detail is fine here: it's money). */
+    private void uberWeek() {
+        List<Weekly.Week> ws = store.weeks();
+        if (ws.isEmpty()) {
+            LinearLayout t = bentoTile(content, SURFACE, LINE);
+            text(t, t("w_none"), 14, SUB, REG);
+            return;
+        }
+        Weekly.Week w = ws.get(0);
+        caps(content, t("w_title", w.label)).setPadding(dp(4), dp(18), 0, 0);
+        LinearLayout r1 = bentoRow();
+        bentoSquare(r1, R.drawable.ic_star, MINT, t("w_total"), Text.crc(w.total), TXT,
+                t("w_split", Text.crc(w.fares), Text.crc(w.incentives)), SUB);
+        double ph = w.perHour(), fph = w.faresPerHour();
+        bentoSquare(r1, R.drawable.ic_clock, ACCENT, t("w_hour"), Text.crc(ph), ph >= draft.targetPerHour ? MINT : TXT,
+                t("w_hour_fares", Text.crc(fph)), fph >= draft.targetPerHour ? MINT : AMBER);
+        LinearLayout r2 = bentoRow();
+        double kept = w.total - w.fares * (1 - store.keepRatio());
+        bentoSquare(r2, R.drawable.ic_bolt, GLOW, t("w_kept"), "≈ " + Text.crc(Math.floor(kept / 100) * 100), TXT, t("w_kept_sub"), SUB);
+        int m = (int) Math.round(w.onlineMin);
+        bentoSquare(r2, R.drawable.ic_car, ACCENT, t("w_trips", w.trips), m / 60 + " h " + m % 60, TXT,
+                w.perTrip() > 0 ? t("w_per_trip", Text.crc(w.perTrip())) : "", SUB);
     }
 
     private void saveSafety() { store.saveProfile(draft); show(SAFETY); }

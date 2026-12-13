@@ -128,6 +128,33 @@ public class Store extends SQLiteOpenHelper {
 
     public String diag(String key) { return prefs.getString("diag:" + key, ""); }
 
+    /** Uber's weekly summaries, newest first (kept by their "7 dic - 14 dic" label). */
+    public void saveWeek(Weekly.Week w) {
+        java.util.List<String> keep = new java.util.ArrayList<>();
+        keep.add(w.serialize());
+        for (String s : prefs.getString("weeks", "").split("\n")) {
+            Weekly.Week o = Weekly.Week.parse(s);
+            if (o != null && !o.label.equals(w.label) && keep.size() < 12) keep.add(s);
+        }
+        prefs.edit().putString("weeks", String.join("\n", keep)).apply();
+    }
+
+    public java.util.List<Weekly.Week> weeks() {
+        java.util.List<Weekly.Week> out = new java.util.ArrayList<>();
+        for (String s : prefs.getString("weeks", "").split("\n")) { Weekly.Week w = Weekly.Week.parse(s); if (w != null) out.add(w); }
+        return out;
+    }
+
+    /** Share of the fare you keep after costs, from your own offers of the last 30 days (default 80%). */
+    public double keepRatio() {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(SUM(net),0), COALESCE(SUM(fare),0) FROM offers WHERE ts >= ? AND fare > 0",
+                new String[]{String.valueOf(System.currentTimeMillis() - 30L * 86_400_000L)})) {
+            if (c.moveToFirst() && c.getDouble(1) > 0) return Math.max(0.3, Math.min(1, c.getDouble(0) / c.getDouble(1)));
+        } catch (Exception ignored) {}
+        return 0.8;
+    }
+
     public boolean paused() { return prefs.getBoolean("paused", false); }
     public void setPaused(boolean on) { prefs.edit().putBoolean("paused", on).apply(); }
 

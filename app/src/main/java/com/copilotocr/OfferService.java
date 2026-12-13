@@ -276,6 +276,12 @@ public class OfferService extends AccessibilityService {
         for (Item it : items) texts.add(it.text);
         watchTrip(TripWatch.state(texts), texts, "nodes");
 
+        // Uber's weekly summary: exact hours online, trips, and incentives apart from fares
+        if (Weekly.isWeekly(texts)) {
+            Weekly.Week w = Weekly.read(texts);
+            if (w != null) { store.saveWeek(w); store.setDiag("week", stamp() + " " + w.label + " · " + Text.crc(w.total)); }
+        }
+
         // Uber's earnings history is readable as normal text: the real record of trips and cancellations
         if (Trips.isHistory(texts)) {
             lastHistoryAt = now;

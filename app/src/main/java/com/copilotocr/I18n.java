@@ -432,6 +432,16 @@ public final class I18n {
         put("s_myzone", "Mi zona", "My area", "Minha zona");
         put("s_by", "Llegar antes de {0}", "Home by {0}", "Chegar antes de {0}");
         put("b_online_short", "conectado", "online", "conectado");
+        put("w_none", "Abre Ganancias en Uber y mira la semana: Copiloto la guarda sola.", "Open Earnings in Uber and view the week: Copiloto saves it.", "Abra Ganhos na Uber e veja a semana: o Copiloto salva sozinho.");
+        put("w_title", "SEGÚN UBER · {0}", "FROM UBER · {0}", "SEGUNDO A UBER · {0}");
+        put("w_total", "Ganaste", "Earned", "Ganhou");
+        put("w_split", "{0} de viajes + {1} de incentivos", "{0} from trips + {1} incentives", "{0} de viagens + {1} de incentivos");
+        put("w_hour", "Por hora", "Per hour", "Por hora");
+        put("w_hour_fares", "Sin incentivos: {0}/h", "Without incentives: {0}/h", "Sem incentivos: {0}/h");
+        put("w_kept", "Te queda", "You keep", "Sobra");
+        put("w_kept_sub", "Después de electricidad y desgaste (estimado con tus viajes)", "After energy and wear (estimated from your trips)", "Depois de energia e desgaste (estimado com suas viagens)");
+        put("w_trips", "{0} viajes", "{0} trips", "{0} viagens");
+        put("w_per_trip", "{0} por viaje, en promedio", "{0} per trip on average", "{0} por viagem, em média");
         put("q_heading", "Rumbo a casa", "Heading home", "Rumo a casa");
         put("q_commute", "Camino a casa", "Way home", "Caminho de casa");
         put("q_commute_nohome", "Camino a casa (guarda tu casa)", "Way home (save your home)", "Caminho de casa (salve sua casa)");

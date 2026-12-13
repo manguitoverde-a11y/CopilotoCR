@@ -836,4 +836,24 @@ public class LogicTest {
         o.dropoffLoc = "PUEBLO NUEVO - ALAJUELA - ALAJUELA";
         assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, zones, 12).risk);
     }
+
+    @Test public void uberWeeklySummary() {
+        List<String> t = java.util.Arrays.asList("7 dic - 14 dic", "71.749,03 CRC", "20.626,25 CRC", "Estadísticas", "Conectado", "13 h 32 m",
+                "Viajes", "32", "Puntos", "209", "Desglose", "Tarifa neta", "61.749,03 CRC", "Incentivos", "10.000,00 CRC",
+                "Ganancias totales", "71.749,03 CRC");
+        assertTrue(Weekly.isWeekly(t));
+        Weekly.Week w = Weekly.read(t);
+        assertNotNull(w);
+        assertEquals("7 dic - 14 dic", w.label);
+        assertEquals(812, w.onlineMin, 0.1);
+        assertEquals(32, w.trips);
+        assertEquals(61749.03, w.fares, 0.01);
+        assertEquals(10000, w.incentives, 0.01);
+        assertEquals(71749.03, w.total, 0.01);
+        assertEquals(5301, w.perHour(), 2);
+        assertEquals(4563, w.faresPerHour(), 2);
+        Weekly.Week back = Weekly.Week.parse(w.serialize());
+        assertEquals(w.trips, back.trips);
+        assertEquals(w.label, back.label);
+    }
 }
