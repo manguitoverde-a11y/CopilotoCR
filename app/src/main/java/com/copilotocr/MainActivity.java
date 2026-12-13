@@ -967,6 +967,14 @@ public class MainActivity extends Activity {
     private void dataTab() {
         tabTitle(t("tab_data"), t("data_sub"));
         segment(new String[][]{{"trips", t("seg_trips")}, {"week", t("seg_week")}, {"map", t("seg_map")}}, dataTab, k -> { dataTab = k; show(DATA); });
+        if ("trips".equals(dataTab)) {
+            Days.Day d = store.days(1).get(0);
+            int mins = (int) Math.round(d.onlineMin);
+            LinearLayout r = bentoRow();
+            miniTile(r, String.valueOf(d.trips), t("b_trips"));
+            miniTile(r, Text.crc(store.todayEarned()), t("b_earned"));
+            miniTile(r, mins / 60 + " h " + mins % 60, t("b_online_short"));
+        }
         embedded = true;
         try {
             if ("week".equals(dataTab)) weekModule(store.days(7));
@@ -993,67 +1001,110 @@ public class MainActivity extends Activity {
         return r;
     }
 
+    // ---- Seguridad (Bento): one square per rule. Tap a switch to flip it, tap a number to change it. ----
     private void safetyTab() {
-        tabTitle(t("tab_safety"), t("safety_sub"));
-        note(content, t("autosave")).setPadding(dp(4), dp(10), 0, 0);
-
-        caps(content, t("s_money")).setPadding(dp(4), dp(20), 0, 0);
-        LinearLayout m = card(content, SURFACE, LINE);
-        m.setPadding(dp(16), dp(4), dp(12), dp(4));
-        ruleRow(m, R.drawable.ic_cash_off, t("s_cash"), t("s_cash_hint"), t("always"));
-
-        caps(content, t("s_riders")).setPadding(dp(4), dp(20), 0, 0);
-        LinearLayout r = card(content, SURFACE, LINE);
-        r.setPadding(dp(16), dp(4), dp(8), dp(4));
-        EditText minTrips = unitRowH(r, t("min_trips"), String.valueOf(draft.minRiderTrips), t("trips"), false, "trips");
-        minTrips.setInputType(NUM);
-        EditText minRating = unitRowH(r, t("min_rating"), fmt(draft.minRating), "★", true, "rating");
-        Switch unv = switchRow(r, R.drawable.ic_shield, ROSE, t("unverified_red"), t("unverified_red_hint"), draft.unverifiedNewRed, null);
-        unv.setOnCheckedChangeListener((b, c) -> draft.unverifiedNewRed = c);
-
-        caps(content, t("s_places")).setPadding(dp(4), dp(20), 0, 0);
+        tabTitle(t("tab_safety"), t("s_sub_short"));
         int zc = store.zones().size();
-        linkRow(R.drawable.ic_pin, t("zones_row"), zc > 0 ? String.valueOf(zc) : t("no_zones"), v -> navigate(ZONES));
-        LinearLayout pl = card(content, SURFACE, LINE);
-        pl.setPadding(dp(16), dp(4), dp(8), dp(4));
-        ruleRow(pl, R.drawable.ic_alert, t("s_uber_alert"), t("s_uber_alert_hint"), t("always"));
-        Switch high = switchRow(pl, R.drawable.ic_info, AMBER, t("s_high_pay"), t("s_high_pay_hint"), draft.checkHighPay, null);
-        high.setOnCheckedChangeListener((b, c) -> draft.checkHighPay = c);
-
-        caps(content, t("s_night")).setPadding(dp(4), dp(20), 0, 0);
-        LinearLayout n = card(content, SURFACE, LINE);
-        n.setPadding(dp(16), dp(4), dp(8), dp(4));
-        EditText nFrom = unitRowH(n, t("s_night_from"), Commute.clock24(draft.nightFromMin), "", false, null);
-        EditText nTo = unitRowH(n, t("s_night_to"), Commute.clock24(draft.nightToMin), "", true, null);
-        note(n, t("s_night_hint")).setPadding(0, dp(4), dp(8), dp(10));
-
-        onLeave = () -> {
-            draft.minRiderTrips = (int) Math.max(0, val(minTrips, 10));
-            draft.minRating = val(minRating, 4.7);
-            int f = Commute.parseClock(nFrom.getText().toString()), to = Commute.parseClock(nTo.getText().toString());
-            if (f >= 0) draft.nightFromMin = f;
-            if (to >= 0) draft.nightToMin = to;
-            store.saveProfile(draft);
-        };
+        LinearLayout r1 = bentoRow();
+        ruleSquare(r1, R.drawable.ic_cash_off, ROSE, t("s_cash"), t("s_cash_short"), draft.cashWarn, v -> { draft.cashWarn = !draft.cashWarn; saveSafety(); });
+        ruleSquare(r1, R.drawable.ic_alert, ROSE, t("s_uber_alert"), t("s_uber_short"), null, null);
+        LinearLayout r2 = bentoRow();
+        ruleSquare(r2, R.drawable.ic_shield, AMBER, t("s_new"), t("s_new_short", draft.minRiderTrips), null,
+                v -> askNumber(t("min_trips"), String.valueOf(draft.minRiderTrips), s -> draft.minRiderTrips = (int) Math.max(0, Math.round(parse(s, 10)))));
+        ruleSquare(r2, R.drawable.ic_shield, ROSE, t("s_unverified"), t("s_unverified_short"), draft.unverifiedNewRed, v -> { draft.unverifiedNewRed = !draft.unverifiedNewRed; saveSafety(); });
+        LinearLayout r3 = bentoRow();
+        ruleSquare(r3, R.drawable.ic_star, AMBER, t("s_rating"), t("s_rating_short", fmt(draft.minRating)), null,
+                v -> askNumber(t("min_rating"), fmt(draft.minRating), s -> draft.minRating = parse(s, 4.7)));
+        ruleSquare(r3, R.drawable.ic_pin, ROSE, t("s_zones"), zc > 0 ? t("s_zones_short", zc) : t("no_zones"), null, v -> navigate(ZONES));
+        LinearLayout r4 = bentoRow();
+        ruleSquare(r4, R.drawable.ic_moon, 0xFFB57CFF, t("s_night"), Commute.clock(draft.nightFromMin) + " – " + Commute.clock(draft.nightToMin), null,
+                v -> askNumber(t("s_night_from") + " / " + t("s_night_to"), Commute.clock24(draft.nightFromMin) + " - " + Commute.clock24(draft.nightToMin), s -> {
+                    String[] parts = s.split("[-–]");
+                    if (parts.length == 2) {
+                        int f = Commute.parseClock(parts[0]), to = Commute.parseClock(parts[1]);
+                        if (f >= 0) draft.nightFromMin = f;
+                        if (to >= 0) draft.nightToMin = to;
+                    }
+                }));
+        ruleSquare(r4, R.drawable.ic_info, AMBER, t("s_high_pay"), t("s_high_short"), draft.checkHighPay, v -> { draft.checkHighPay = !draft.checkHighPay; saveSafety(); });
     }
 
-    // ---- Ajustes: one card per question, each with a sentence of what it's set to ----
+    private void miniTile(LinearLayout row, String big, String label) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(12), dp(12), dp(12), dp(12));
+        t.setBackground(shape(SURFACE, 16, LINE));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        if (row.getChildCount() > 0) lp.leftMargin = dp(8);
+        row.addView(t, lp);
+        TextView b = text(t, big, 18, TXT, MED);
+        b.setSingleLine(true);
+        text(t, label, 11, SUB, REG);
+    }
+
+    private void saveSafety() { store.saveProfile(draft); show(SAFETY); }
+
+    private double parse(String s, double def) {
+        try { return Double.parseDouble(s.trim().replace(',', '.')); } catch (Exception e) { return def; }
+    }
+
+    private void askNumber(String title, String value, java.util.function.Consumer<String> apply) {
+        EditText in = new EditText(this);
+        in.setText(value);
+        in.setTextColor(TXT);
+        in.setSelectAllOnFocus(true);
+        in.setPadding(dp(16), dp(12), dp(16), dp(12));
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title).setView(in)
+                .setPositiveButton(t("save"), (d, w) -> { apply.accept(in.getText().toString()); saveSafety(); })
+                .setNegativeButton(t("cancel"), null).show();
+    }
+
+    private void ruleSquare(LinearLayout row, int res, int col, String title, String state, Boolean on, View.OnClickListener click) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        t.setBackground(shape(SURFACE, 20, LINE));
+        t.setMinimumHeight(dp(124));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        if (row.getChildCount() > 0) lp.leftMargin = dp(10);
+        row.addView(t, lp);
+        LinearLayout top = hrow(t);
+        LinearLayout ib = iconBox(top, res, col, (col & 0x00FFFFFF) | 0x26000000, 38, 12);
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        TextView tag = text(top, on == null ? (click == null ? t("always") : "›") : on ? "ON" : "OFF", on == null && click != null ? 18 : 11,
+                on == null ? (click == null ? ROSE : SUB) : on ? 0xFF0B0C10 : SUB, MED);
+        if (on != null) { tag.setPadding(dp(10), dp(4), dp(10), dp(4)); tag.setBackground(shape(on ? MINT : LINE, 999, 0)); }
+        else if (click == null) { tag.setPadding(dp(8), dp(3), dp(8), dp(3)); tag.setBackground(shape(0x26FF3B30, 6, 0)); }
+        TextView tt = text(t, title, 14, TXT, MED);
+        tt.setPadding(0, dp(10), 0, 0);
+        TextView s = text(t, state, 12, SUB, REG);
+        s.setMaxLines(2);
+        if (click != null) t.setOnClickListener(click);
+    }
+
+    // ---- Ajustes (Bento): six squares, each with what it's set to ----
     private void settingsTab() {
-        tabTitle(t("tab_settings"), t("settings_sub"));
+        tabTitle(t("tab_settings"), null);
         String veh = draft.isElectric() ? t("tile_vehicle_sub_e", fmt(draft.efficiency)) : t("tile_vehicle_sub", t(draft.type), fmt(draft.efficiency));
-        sentenceCard(draft.isElectric() ? R.drawable.ic_bolt : R.drawable.ic_car, t("q_vehicle"), veh, VEHICLE);
-        sentenceCard(R.drawable.ic_star, t("set_goals"), t("set_goals_s", Text.crc(draft.targetPerHour), Text.crc(draft.dailyGoal)), EARN);
-        String home = draft.homeTerms.isEmpty() ? "—" : draft.homeTerms.split(",")[0].trim();
-        sentenceCard(R.drawable.ic_house, t("set_home"), draft.commute ? t("set_home_c", home, Commute.clock(draft.arriveByMin)) : home, HOME_AREA);
-        sentenceCard(R.drawable.ic_voice, t("more"), t("set_more_s"), MORE);
-        sentenceCard(R.drawable.ic_shield, t("set_system"), keepAliveOk() ? t("all_ready") : t("needs_attention"), SETUP);
-        sentenceCard(R.drawable.ic_info, t("card_guide"), t("card_guide_sub"), GUIDE);
-        linkRow(R.drawable.ic_globe, t("set_lang"), store.lang().toUpperCase(Locale.ROOT), v -> {
+        String home = draft.homeTerms.isEmpty() ? "—" : Evaluation.place(draft.homeTerms.split(",")[0].trim());
+        LinearLayout r1 = bentoRow();
+        ruleSquare(r1, draft.isElectric() ? R.drawable.ic_bolt : R.drawable.ic_car, GLOW, t("q_vehicle"), veh, null, v -> navigate(VEHICLE));
+        ruleSquare(r1, R.drawable.ic_star, AMBER, t("set_goals"), Text.crc(draft.targetPerHour) + "/h · " + Text.crc(draft.dailyGoal), null, v -> navigate(EARN));
+        LinearLayout r2 = bentoRow();
+        ruleSquare(r2, R.drawable.ic_house, ACCENT, t("s_myzone"), home, null, v -> navigate(HOME_AREA));
+        ruleSquare(r2, R.drawable.ic_moon, 0xFFB57CFF, t("q_commute"), draft.commute ? t("s_by", Commute.clock(draft.arriveByMin)) : "OFF", null, v -> navigate(HOME_AREA));
+        LinearLayout r3 = bentoRow();
+        ruleSquare(r3, R.drawable.ic_voice, ACCENT, t("more"), t("set_more_s"), null, v -> navigate(MORE));
+        ruleSquare(r3, R.drawable.ic_shield, keepAliveOk() ? MINT : AMBER, t("set_system"), keepAliveOk() ? t("all_ready") : t("needs_attention"), null, v -> navigate(SETUP));
+        LinearLayout lr = linkRow(R.drawable.ic_globe, t("set_lang"), store.lang().toUpperCase(Locale.ROOT), v -> {
             String cur = store.lang();
             store.setLang(I18n.ES.equals(cur) ? I18n.EN : I18n.EN.equals(cur) ? I18n.PT : I18n.ES);
             draft = store.profile();
             show(SETTINGS);
         });
+        ((LinearLayout.LayoutParams) lr.getLayoutParams()).topMargin = dp(10);
+        linkRow(R.drawable.ic_info, t("card_guide"), "", v -> navigate(GUIDE));
         text(content, "Copiloto CR · v" + versionName(), 12, MUTED, REG).setPadding(dp(4), dp(18), 0, 0);
     }
 

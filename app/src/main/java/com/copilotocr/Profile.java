@@ -45,6 +45,8 @@ public class Profile {
     public int nightFromMin = 20 * 60, nightToMin = 5 * 60;
     /** Warn when an offer pays far above normal (others may be declining that destination). */
     public boolean checkHighPay = true;
+    /** Vibrate + red banner when the trip screen says the rider pays cash (Uber no longer shows it on the offer). */
+    public boolean cashWarn = true;
 
     public boolean isNight(int hour) {
         int m = hour * 60;

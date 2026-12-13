@@ -109,6 +109,7 @@ public class OfferService extends AccessibilityService {
                 updateBubble(onUber);
                 boolean onHistory = now - lastHistoryAt < 3000;
                 Profile p = store.profile();
+                if (store.paused()) { handler.postDelayed(this, 2000); return; }   // paused from the bubble
                 locationWatch(p);
                 if (onUber && !uberOffline && !onHistory) {
                     shiftReading = false;
@@ -307,6 +308,7 @@ public class OfferService extends AccessibilityService {
             if (store.profile().learningMode) store.appendLearning("INCONSISTENT via " + source + "\n" + dump(items, offer));
             return false;
         }
+        if (store.paused()) return false;   // paused from the bubble: no cards, no history
         handler.removeCallbacks(hideRunnable);
         long nowMs = System.currentTimeMillis();
         // Second reading of an offer we already have: complete it (a missing pickup or destination also
@@ -730,7 +732,7 @@ public class OfferService extends AccessibilityService {
         }
         // Uber's offer card no longer says "Efectivo"; the trip screen does, right after you accept.
         // Warn once per trip, while there's still time to cancel before the pickup.
-        if (!cashWarned && texts != null) {
+        if (!cashWarned && texts != null && p.cashWarn) {
             for (String t : texts) {
                 String l = t.toLowerCase(java.util.Locale.ROOT);
                 if (l.contains("en efectivo") || l.contains("pays in cash") || l.contains("pagará en efectivo")) {
@@ -1121,7 +1123,7 @@ public class OfferService extends AccessibilityService {
             return;
         }
         boolean trouble = lastReadTroubleAt > 0 && SystemClock.uptimeMillis() - lastReadTroubleAt < 10000;
-        int color = uberOffline ? SUB : trouble ? AMBER : MINT;
+        int color = store.paused() || uberOffline ? SUB : trouble ? AMBER : MINT;
         if (bubble != null) {
             if (color != bubbleColor) {
                 bubbleColor = color;
@@ -1146,7 +1148,80 @@ public class OfferService extends AccessibilityService {
         lp.gravity = Gravity.TOP | Gravity.END;
         lp.x = dp(6);
         lp.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.24f);
+        // The bubble is the one touchable thing Copiloto puts on screen: small, at the edge, never over Uber's buttons
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.width = dp(42); lp.height = dp(42);
+        box.setOnClickListener(v -> toggleQuickPanel());
         try { wm.addView(box, lp); bubble = box; bubbleIcon = iv; bubbleColor = color; } catch (Exception ignored) {}
+    }
+
+    // ---------------- Quick panel: tap the bubble for one-tap switches ----------------
+    private View quickPanel;
+    private final Runnable closeQuick = this::closeQuickPanel;
+
+    private void closeQuickPanel() {
+        if (quickPanel != null && wm != null) { try { wm.removeView(quickPanel); } catch (Exception ignored) {} }
+        quickPanel = null;
+    }
+
+    private void toggleQuickPanel() {
+        if (quickPanel != null) { closeQuickPanel(); return; }
+        Profile p = store.profile();
+        String lang = p.lang;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable g = shape(0xF70F1626, 18);
+        g.setStroke(dp(1), 0xFF27365A);
+        box.setBackground(g);
+        quickRow(box, R.drawable.ic_house, I18n.t(lang, "q_heading"), store.headingHomeNow(),
+                on -> store.setHeadingHomeNow(on));
+        quickRow(box, R.drawable.ic_moon, I18n.t(lang, p.homeLat != 0 ? "q_commute" : "q_commute_nohome"), p.commute && p.homeLat != 0,
+                on -> { Profile q = store.profile(); if (q.homeLat == 0) return; q.commute = on; store.saveProfile(q); });
+        quickRow(box, R.drawable.ic_cash_off, I18n.t(lang, "q_cash"), p.cashWarn,
+                on -> { Profile q = store.profile(); q.cashWarn = on; store.saveProfile(q); });
+        quickRow(box, R.drawable.ic_alert, I18n.t(lang, "q_pause"), store.paused(),
+                on -> { store.setPaused(on); if (on) removeCard(); updateBubble(true); });
+        WindowManager.LayoutParams lp = overlayParams();
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        lp.width = dp(250);
+        lp.horizontalMargin = 0;
+        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.x = dp(52);
+        lp.y = Math.round(getResources().getDisplayMetrics().heightPixels * 0.24f) - dp(8);
+        box.setOnTouchListener((v, ev) -> {
+            if (ev.getAction() == android.view.MotionEvent.ACTION_OUTSIDE) { closeQuickPanel(); return true; }
+            return false;
+        });
+        try { wm.addView(box, lp); quickPanel = box; } catch (Exception ignored) {}
+        handler.removeCallbacks(closeQuick);
+        handler.postDelayed(closeQuick, 8000);
+    }
+
+    private void quickRow(LinearLayout box, int res, String label, boolean on, java.util.function.Consumer<Boolean> set) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(7), 0, dp(7));
+        r.addView(icon(res, on ? MINT : SUB, 18));
+        TextView tv = text(label, 14, TXT, true);
+        tv.setPadding(dp(10), 0, dp(8), 0);
+        r.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView st = text(on ? "ON" : "OFF", 12, on ? 0xFF0B0C10 : SUB, true);
+        st.setPadding(dp(10), dp(4), dp(10), dp(4));
+        st.setBackground(shape(on ? MINT : 0xFF1C2740, 999));
+        r.addView(st);
+        r.setOnClickListener(v -> {
+            boolean now = !"ON".contentEquals(st.getText());
+            set.accept(now);
+            st.setText(now ? "ON" : "OFF");
+            st.setTextColor(now ? 0xFF0B0C10 : SUB);
+            st.setBackground(shape(now ? MINT : 0xFF1C2740, 999));
+            ((ImageView) r.getChildAt(0)).setColorFilter(now ? MINT : SUB);
+            handler.removeCallbacks(closeQuick);
+            handler.postDelayed(closeQuick, 6000);
+        });
+        box.addView(r);
     }
 
     /**

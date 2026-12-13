@@ -68,6 +68,7 @@ public class Store extends SQLiteOpenHelper {
         p.nightFromMin = prefs.getInt("nightFromMin", p.nightFromMin);
         p.nightToMin = prefs.getInt("nightToMin", p.nightToMin);
         p.checkHighPay = prefs.getBoolean("checkHighPay", true);
+        p.cashWarn = prefs.getBoolean("cashWarn", true);
         p.commute = prefs.getBoolean("commute", false);
         p.commuteWeekdays = prefs.getBoolean("commuteWeekdays", true);
         p.commuteStartMin = prefs.getInt("commuteStartMin", p.commuteStartMin);
@@ -101,7 +102,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("feePercent", (float) p.feePercent).putFloat("targetPerHour", (float) p.targetPerHour)
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
                 .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed)
-                .putInt("nightFromMin", p.nightFromMin).putInt("nightToMin", p.nightToMin).putBoolean("checkHighPay", p.checkHighPay)
+                .putInt("nightFromMin", p.nightFromMin).putInt("nightToMin", p.nightToMin).putBoolean("checkHighPay", p.checkHighPay).putBoolean("cashWarn", p.cashWarn)
                 .putBoolean("commute", p.commute).putBoolean("commuteWeekdays", p.commuteWeekdays)
                 .putInt("commuteStartMin", p.commuteStartMin).putInt("arriveByMin", p.arriveByMin).putInt("maxExtraMin", p.maxExtraMin)
                 .putBoolean("strictAfterDark", p.strictAfterDark)
@@ -126,6 +127,9 @@ public class Store extends SQLiteOpenHelper {
     public void setDiagNow(String key, String value) { prefs.edit().putString("diag:" + key, value).commit(); }
 
     public String diag(String key) { return prefs.getString("diag:" + key, ""); }
+
+    public boolean paused() { return prefs.getBoolean("paused", false); }
+    public void setPaused(boolean on) { prefs.edit().putBoolean("paused", on).apply(); }
 
     public boolean headingHomeNow() { return prefs.getBoolean("headingHomeNow", false); }
 
