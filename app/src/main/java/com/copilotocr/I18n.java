@@ -158,9 +158,9 @@ public final class I18n {
 
         // ---------- minimal UI ----------
         put("good_n", "buenas", "good", "boas");
-        put("marginal_n", "regulares", "marginal", "regulares");
+        put("marginal_n", "piénsalo", "think it over", "pense bem");
         put("bad_n", "malas", "bad", "ruins");
-        put("risk_n", "alertas", "alerts", "alertas");
+        put("risk_n", "riesgo", "risky", "risco");
         put("on", "Activo", "On", "Ativo");
         put("off", "Apagado", "Off", "Desligado");
         put("settings", "AJUSTES", "SETTINGS", "AJUSTES");
@@ -417,6 +417,21 @@ public final class I18n {
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
         put("zone_maybe", "{0} quizás en zona: {1} (Uber no dijo el cantón)", "{0} maybe in zone: {1} (Uber gave no canton)", "{0} talvez em zona: {1} (a Uber não disse o cantão)");
         put("cash_trip", "💵 Viaje en EFECTIVO: aún puedes cancelar antes de recoger", "💵 CASH trip: you can still cancel before pickup", "💵 Viagem em DINHEIRO: ainda dá para cancelar antes de buscar");
+        put("b_of_goal", "de tu meta", "of your goal", "da sua meta");
+        put("b_earned", "Hoy ganaste", "Earned today", "Hoje você ganhou");
+        put("b_goal_done", "Meta de {0} cumplida", "{0} goal reached", "Meta de {0} batida");
+        put("b_goal_left", "Faltan {0}", "{0} to go", "Faltam {0}");
+        put("b_real", "Por hora, de verdad", "Real per hour", "Por hora, de verdade");
+        put("b_real_sub", "Lo que ganaste menos costos, ÷ horas conectado", "What you earned minus costs, ÷ hours online", "O que ganhou menos custos, ÷ horas conectado");
+        put("b_real_none", "Aún sin datos", "No data yet", "Ainda sem dados");
+        put("b_trips", "Viajes", "Trips", "Viagens");
+        put("b_online", "{0} h {1} min conectado", "{0} h {1} min online", "{0} h {1} min conectado");
+        put("b_online_none", "Aún sin conectar", "Not online yet", "Ainda sem conectar");
+        put("b_best", "Mejor viaje", "Best trip", "Melhor viagem");
+        put("b_best_none", "Aún ninguno", "None yet", "Nenhuma ainda");
+        put("b_risk", "Te cuidó de", "Kept you from", "Te protegeu de");
+        put("b_risk_sub", "ofertas con riesgo", "risky offers", "ofertas com risco");
+        put("b_offers", "Ofertas de hoy", "Today's offers", "Ofertas de hoje");
         put("kept", "limpio", "kept", "líquido");
         put("health_ok", "Todo listo. Lee tus ofertas, aunque uses Waze.", "All set. Reading your offers, even over Waze.", "Tudo pronto. Lendo suas ofertas, mesmo com o Waze.");
         put("health_fix", "Falta algo para leer tus ofertas. Toca aquí.", "Something's missing to read your offers. Tap here.", "Falta algo para ler suas ofertas. Toque aqui.");

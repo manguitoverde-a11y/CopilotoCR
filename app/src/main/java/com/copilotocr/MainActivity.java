@@ -664,17 +664,6 @@ public class MainActivity extends Activity {
         TextView name = text(header, "Copiloto", 22, TXT, MED);
         name.setPadding(dp(10), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView lang = text(header, store.lang().toUpperCase(Locale.ROOT), 13, SUB, MED);
-        lang.setGravity(Gravity.CENTER);
-        lang.setPadding(dp(14), 0, dp(14), 0);
-        lang.setBackground(shape(SURFACE, 18, LINE));
-        lang.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
-        lang.setOnClickListener(v -> {
-            String cur = store.lang();
-            store.setLang(I18n.ES.equals(cur) ? I18n.EN : I18n.EN.equals(cur) ? I18n.PT : I18n.ES);
-            draft = store.profile();
-            show(HOME);
-        });
         View sp = new View(this);
         header.addView(sp, new LinearLayout.LayoutParams(dp(4), 1));
         TextView q = text(header, "?", 15, ACCENT, MED);
@@ -687,70 +676,84 @@ public class MainActivity extends Activity {
         healthLine();
         updateBanner();
 
-        // Status
-        boolean on = KeepAlive.readerEnabled(this);
-        LinearLayout st = card(content, SURFACE, LINE);
-        st.setOrientation(LinearLayout.HORIZONTAL);
-        st.setGravity(Gravity.CENTER_VERTICAL);
-        st.setPadding(dp(16), dp(10), dp(8), dp(10));
-        View dot = new View(this);
-        dot.setBackground(shape(on ? MINT : ROSE, 5, 0));
-        st.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
-        LinearLayout sc = new LinearLayout(this);
-        sc.setOrientation(LinearLayout.VERTICAL);
-        sc.setPadding(dp(12), 0, dp(4), 0);
-        st.addView(sc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        text(sc, t(on ? "reader_on" : "reader_off"), 15, TXT, MED);
-        text(sc, t(on ? "status_on_sub" : "status_off_sub"), 13, SUB, REG).setPadding(0, dp(2), 0, 0);
-        helpButton(st, "status");
-        if (!on) st.setOnClickListener(v -> navigate(SETUP));
-
-        // Today: earnings vs daily goal, real ₡/h, offer counts, best trip
+        // ===== Bento Hoy: one ring for the goal, then small squares. Short words; detail only for money. =====
         List<Days.Day> week = store.days(7);
         Days.Day today = week.get(week.size() - 1);
         if (moduleShown("today")) {
-            LinearLayout m = module(t("today"), "today");
             double earned = store.todayEarned();
             double goal = Math.max(1, draft.dailyGoal);
-            LinearLayout big = hrow(m);
-            big.setGravity(Gravity.BOTTOM);
-            text(big, Text.crc(earned), 40, earned >= goal ? MINT : TXT, LIGHT);
-            TextView of = text(big, "  " + t("of_goal", Text.crc(goal)), 14, SUB, REG);
-            of.setPadding(0, 0, 0, dp(9));
-            View bar = progress(m, (float) Math.min(1, earned / goal), earned >= goal ? MINT : ACCENT);
-            ((LinearLayout.LayoutParams) bar.getLayoutParams()).topMargin = dp(10);
-            ((LinearLayout.LayoutParams) bar.getLayoutParams()).rightMargin = dp(8);
-            LinearLayout line = hrow(m);
-            line.setPadding(0, dp(2), 0, 0);
-            TextView left = text(line, earned >= goal ? t("goal_done") : t("goal_left", Text.crc(goal - earned)), 13, earned >= goal ? MINT : SUB, REG);
-            left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            boolean done = earned >= goal;
+            // Ring tile
+            LinearLayout rt = bentoTile(content, SURFACE, LINE);
+            rt.setOrientation(LinearLayout.HORIZONTAL);
+            rt.setGravity(Gravity.CENTER_VERTICAL);
+            rt.addView(new Ring(this, (float) (earned / goal), done ? MINT : ACCENT, Math.round(earned / goal * 100) + "%", t("b_of_goal")),
+                    new LinearLayout.LayoutParams(dp(112), dp(112)));
+            LinearLayout rc = new LinearLayout(this);
+            rc.setOrientation(LinearLayout.VERTICAL);
+            rc.setPadding(dp(14), 0, 0, 0);
+            rt.addView(rc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            text(rc, t("b_earned"), 12, SUB, REG);
+            text(rc, Text.crc(earned), 30, TXT, MED);
+            TextView pill = text(rc, done ? "✓ " + t("b_goal_done", Text.crc(goal)) : t("b_goal_left", Text.crc(goal - earned)), 12, done ? MINT : SUB, MED);
+            pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+            pill.setBackground(shape(done ? 0x2622C55E : SURFACE2, 999, 0));
+            ((LinearLayout.LayoutParams) pill.getLayoutParams()).topMargin = dp(6);
+            ((LinearLayout.LayoutParams) pill.getLayoutParams()).width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            rt.setOnClickListener(v -> navigate(EARN));
+
+            // Money per hour (detailed: it's money) + trips
+            LinearLayout r1 = bentoRow();
             double real = today.realPerHour();
-            text(line, real >= 0 ? t("real_hour", Text.crc(real)) : t("real_hour_none"), 13,
-                    real < 0 ? SUB : real >= draft.targetPerHour ? MINT : TXT, MED);
-            helpButton(line, "real");
+            LinearLayout ph = bentoSquare(r1, R.drawable.ic_clock, ACCENT, t("b_real"),
+                    real >= 0 ? Text.crc(real) : "—", TXT,
+                    real >= 0 ? t("b_real_sub") : t("b_real_none"), real >= draft.targetPerHour ? MINT : SUB);
+            ph.setOnClickListener(v -> helpSheet("real"));
+            int mins = (int) Math.round(today.onlineMin);
+            bentoSquare(r1, R.drawable.ic_car, ACCENT, t("b_trips"), String.valueOf(today.trips), TXT,
+                    mins > 0 ? t("b_online", mins / 60, mins % 60) : t("b_online_none"), SUB)
+                    .setOnClickListener(v -> { dataTab = "trips"; navigate(DATA); });
+
+            // Best trip + risks avoided
             int[] c = store.todayCounts();
-            if (c[0] > 0) {
-                LinearLayout stats = new LinearLayout(this);
-                LinearLayout.LayoutParams spp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                spp.topMargin = dp(8);
-                spp.rightMargin = dp(8);
-                m.addView(stats, spp);
-                stat(stats, MINT, c[1], t("good_n"), true);
-                stat(stats, AMBER, c[2], t("marginal_n"), true);
-                stat(stats, ROSE, c[3], t("bad_n"), true);
-                stat(stats, 0xFFB3261E, c[4], t("risk_n"), false);
-            } else {
-                text(m, t("no_offers"), 14, SUB, REG).setPadding(0, dp(8), 0, 0);
-            }
+            LinearLayout r2 = bentoRow();
             Store.Best best = store.bestTrip(store.startOfTodayPublic());
-            if (best != null) {
-                LinearLayout br = hrow(m);
-                br.setPadding(0, dp(6), 0, 0);
-                icon(br, R.drawable.ic_star, 0xFFF9F871, 16);
-                TextView bt = text(br, t("best_trip", Text.crc(best.net), route(best)), 13, TXT, REG);
-                bt.setPadding(dp(8), 0, 0, 0);
-                bt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                helpButton(br, "best");
+            bentoSquare(r2, R.drawable.ic_star, AMBER, t("b_best"), best != null ? Text.crc(best.net) : "—", TXT,
+                    best != null ? route(best) : t("b_best_none"), SUB)
+                    .setOnClickListener(v -> { dataTab = "trips"; navigate(DATA); });
+            LinearLayout rk = bentoSquare(r2, R.drawable.ic_alert, ROSE, t("b_risk"), String.valueOf(c[4]), ROSE, t("b_risk_sub"), SUB);
+            rk.setBackground(shape(0x12FF3B30, 20, 0x4DFF3B30));
+            rk.setOnClickListener(v -> navigate(SAFETY));
+
+            // Today's offers as one coloured bar
+            LinearLayout ob = bentoTile(content, SURFACE, LINE);
+            LinearLayout oh = hrow(ob);
+            icon(oh, R.drawable.ic_clock, ACCENT, 16);
+            text(oh, "  " + t("b_offers"), 12, SUB, REG);
+            if (c[0] > 0) {
+                LinearLayout bar = new LinearLayout(this);
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(12));
+                blp.topMargin = dp(10); blp.bottomMargin = dp(8);
+                ob.addView(bar, blp);
+                GradientDrawable clip = shape(SURFACE2, 6, 0);
+                bar.setBackground(clip);
+                bar.setClipToOutline(true);
+                int[] cols = {MINT, AMBER, 0xFFB07A4A, ROSE};
+                int[] vals = {c[1], c[2], c[3], c[4]};
+                for (int i = 0; i < 4; i++) {
+                    if (vals[i] <= 0) continue;
+                    View seg = new View(this);
+                    seg.setBackgroundColor(cols[i]);
+                    bar.addView(seg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, vals[i]));
+                }
+                LinearLayout lg = hrow(ob);
+                String[] names = {t("good_n"), t("marginal_n"), t("bad_n"), t("risk_n")};
+                for (int i = 0; i < 4; i++) {
+                    TextView l = text(lg, vals[i] + " " + names[i], 12, SUB, REG);
+                    l.setPadding(0, 0, dp(12), 0);
+                }
+            } else {
+                text(ob, t("no_offers"), 13, SUB, REG).setPadding(0, dp(8), 0, 0);
             }
         }
 
@@ -823,6 +826,68 @@ public class MainActivity extends Activity {
         tv.setPadding(dp(10), 0, 0, 0);
         tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (!ok) { icon(r, R.drawable.ic_chevron, SUB, 16); r.setOnClickListener(v -> navigate(SETUP)); }
+    }
+
+    // ---- Bento helpers ----
+    private LinearLayout bentoTile(ViewGroup parent, int bg, int line) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        t.setBackground(shape(bg, 20, line));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        parent.addView(t, lp);
+        return t;
+    }
+
+    private LinearLayout bentoRow() {
+        LinearLayout r = new LinearLayout(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        content.addView(r, lp);
+        return r;
+    }
+
+    private LinearLayout bentoSquare(LinearLayout row, int res, int col, String label, String big, int bigCol, String sub, int subCol) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        t.setBackground(shape(SURFACE, 20, LINE));
+        t.setMinimumHeight(dp(118));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        if (row.getChildCount() > 0) lp.leftMargin = dp(10);
+        row.addView(t, lp);
+        LinearLayout h = hrow(t);
+        icon(h, res, col, 16);
+        TextView l = text(h, "  " + label, 12, SUB, REG);
+        l.setSingleLine(true);
+        TextView b = text(t, big, 24, bigCol, MED);
+        b.setPadding(0, dp(8), 0, 0);
+        b.setSingleLine(true);
+        TextView s = text(t, sub, 12, subCol, REG);
+        s.setMaxLines(2);
+        return t;
+    }
+
+    /** Goal ring: a thick arc on a dark track, with the percentage in the middle. */
+    private final class Ring extends View {
+        private final float pct; private final int col; private final String big, small;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        Ring(android.content.Context c, float pct, int col, String big, String small) {
+            super(c); this.pct = Math.max(0, pct); this.col = col; this.big = big; this.small = small;
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight(), sw = dp(11), r = Math.min(w, h) / 2f - sw;
+            android.graphics.RectF box = new android.graphics.RectF(w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r);
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(sw); p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            p.setColor(LINE); cv.drawArc(box, 0, 360, false, p);
+            p.setColor(col); cv.drawArc(box, -90, 360 * Math.min(1f, pct), false, p);
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setColor(TXT); p.setTextSize(dp(20)); p.setFakeBoldText(true);
+            cv.drawText(big, w / 2, h / 2 + dp(4), p);
+            p.setFakeBoldText(false); p.setColor(SUB); p.setTextSize(dp(10));
+            cv.drawText(small, w / 2, h / 2 + dp(19), p);
+        }
     }
 
     // ===================== TABS: Hoy · Datos · Seguridad · Ajustes =====================
