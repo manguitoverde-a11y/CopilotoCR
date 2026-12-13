@@ -261,11 +261,14 @@ public class Store extends SQLiteOpenHelper {
 
     /** Today's earnings exactly as Uber shows them on its home screen. */
     public void setUberEarnedToday(double crc) {
+        // Uber's daily total only grows during the day. The same spot can briefly show a smaller amount
+        // (a single trip, another view after a tap): never let that replace the day's total.
+        if (hasUberEarnedToday() && crc < prefs.getFloat("uberEarned", 0)) return;
         prefs.edit().putLong("uberEarnedDay", startOfToday()).putFloat("uberEarned", (float) crc).apply();
         try {
             SQLiteDatabase db = getWritableDatabase();
             db.execSQL("INSERT OR IGNORE INTO days (day) VALUES (?)", new Object[]{startOfToday()});
-            db.execSQL("UPDATE days SET uber_earned = ? WHERE day = ?", new Object[]{crc, startOfToday()});
+            db.execSQL("UPDATE days SET uber_earned = MAX(uber_earned, ?) WHERE day = ?", new Object[]{crc, startOfToday()});
         } catch (Exception ignored) {}
     }
 
