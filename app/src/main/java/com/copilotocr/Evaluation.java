@@ -74,7 +74,8 @@ public class Evaluation {
         // Rainbow = great for YOUR goals: well above the hourly goal, or above it while keeping a big chunk
         // of the day's goal (a long trip that pays well beats a short one plus the wait for the next).
         // Surge alone doesn't count: it is already inside the fare.
-        boolean bigChunk = p.dailyGoal > 0 && e.net >= p.chunkFraction * p.dailyGoal;
+        // Rainbow for a "big chunk" of the day needs real money too, not just 10% of a small goal
+        boolean bigChunk = p.dailyGoal > 0 && e.net >= Math.max(p.chunkFraction * p.dailyGoal, 2500);
         if (e.netPerHour >= p.targetPerHour * p.excellentFactor || (GOOD.equals(e.verdict) && bigChunk))
             e.verdict = EXCELLENT;
         // Top = great by market standards, whatever the settings
@@ -192,6 +193,7 @@ public class Evaluation {
     public static String place(String loc) {
         if (loc == null || loc.trim().isEmpty()) return "";
         List<String> seg = new java.util.ArrayList<>();
+        loc = loc.trim().replaceFirst("^[O0o°]\\s+(?=\\S)", "");   // Uber's pickup pin read as a letter: "O A vei 1, COPAN"
         for (String s : loc.split("\\s*[-,/·]\\s*")) {
             s = s.trim();
             if (!s.isEmpty()) seg.add(s);
@@ -236,11 +238,16 @@ public class Evaluation {
         risk = RISK_DANGER;
     }
 
+    private final java.util.HashMap<String, Integer> zoneLineAt = new java.util.HashMap<>();
+
     private void addZone(Zone z, String side) {
         boolean danger = Zone.DANGER.equals(z.level);
         String line = t(danger ? "zone_risk" : "zone_caution", side, z.label);
-        // The zone's note (e.g. a suggested zone's source) stays in the zone list: the card needs one short line
-        riskLines.add(line);
+        // One line per side: a suggested zone and your own zone for the same place (Copán) shouldn't say it twice.
+        // A danger zone replaces a caution line for the same side.
+        Integer at = zoneLineAt.get(side);
+        if (at == null) { zoneLineAt.put(side, riskLines.size()); riskLines.add(line); }
+        else if (danger && at < riskLines.size()) riskLines.set(at, line);
         warnings.add(t(danger ? "v_risk" : "v_caution", z.label));
         if (danger) risk = RISK_DANGER;
         else if (!RISK_DANGER.equals(risk)) risk = RISK_CAUTION;

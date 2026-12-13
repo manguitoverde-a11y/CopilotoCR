@@ -790,4 +790,26 @@ public class LogicTest {
         shortTrip.tripKm = 2.7;
         assertFalse(Evaluation.of(shortTrip, p, Collections.emptyList(), 17, false, 350).checkDestination);
     }
+
+    // ---------- Dec 12 screenshots ----------
+    @Test public void oneZoneLinePerSide() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        Offer o = noBoost();
+        o.pickupLoc = "O A vei 1, COPAN - ALAJUELA - ALAJUELA";
+        List<Zone> zones = new ArrayList<>();
+        Zone a = new Zone(); a.terms = "COPAN - ALAJUELA"; a.label = "Copán"; a.level = Zone.CAUTION; zones.add(a);
+        Zone b = new Zone(); b.terms = "COPAN - ALAJUELA - ALAJUELA"; b.label = "COPAN - ALAJUELA - ALAJUELA"; b.level = Zone.CAUTION; zones.add(b);
+        Evaluation e = Evaluation.of(o, p, zones, 9);
+        long pickupLines = e.riskLines.stream().filter(l -> l.toUpperCase().contains("PICKUP")).count();
+        assertEquals(1, pickupLines);
+        assertEquals("Copan, Alajuela", Evaluation.place(o.pickupLoc));   // pin letter and street dropped
+    }
+
+    @Test public void smallTripIsNotRainbowJustForTheDailyChunk() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        p.targetPerHour = 5000; p.dailyGoal = 10000;
+        Offer o = offer(1650, 13, 5.3, 0);   // keeps ~₡1.400 in 13 min: good, but not rainbow
+        Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 8);
+        assertNotEquals(Evaluation.EXCELLENT, e.verdict);
+    }
 }
