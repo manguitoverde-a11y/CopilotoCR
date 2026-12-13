@@ -814,6 +814,17 @@ public class MainActivity extends Activity {
 
     /** One line that says whether Copiloto is ready. Tap it to fix what's missing. */
     private void healthLine() {
+        if (store.paused()) {
+            LinearLayout r = hrow(content);
+            r.setPadding(dp(14), dp(12), dp(14), dp(12));
+            r.setBackground(shape(0x26FACC15, 14, 0x99FACC15));
+            ((LinearLayout.LayoutParams) r.getLayoutParams()).topMargin = dp(12);
+            TextView tv = text(r, t("paused_line"), 14, TXT, MED);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView go = text(r, t("resume"), 14, AMBER, MED);
+            r.setOnClickListener(v -> { store.setPaused(false); show(HOME); });
+            return;
+        }
         boolean ok = keepAliveOk();
         LinearLayout r = hrow(content);
         r.setPadding(dp(14), dp(12), dp(14), dp(12));

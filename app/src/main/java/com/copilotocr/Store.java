@@ -155,8 +155,13 @@ public class Store extends SQLiteOpenHelper {
         return 0.8;
     }
 
-    public boolean paused() { return prefs.getBoolean("paused", false); }
-    public void setPaused(boolean on) { prefs.edit().putBoolean("paused", on).apply(); }
+    /** Paused from the bubble. Never forgotten on: it switches itself off after 90 minutes. */
+    public boolean paused() {
+        if (!prefs.getBoolean("paused", false)) return false;
+        if (System.currentTimeMillis() - prefs.getLong("pausedAt", 0) > 90 * 60_000L) { setPaused(false); return false; }
+        return true;
+    }
+    public void setPaused(boolean on) { prefs.edit().putBoolean("paused", on).putLong("pausedAt", System.currentTimeMillis()).apply(); }
 
     public boolean headingHomeNow() { return prefs.getBoolean("headingHomeNow", false); }
 

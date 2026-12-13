@@ -442,6 +442,8 @@ public final class I18n {
         put("w_kept_sub", "Después de electricidad y desgaste (estimado con tus viajes)", "After energy and wear (estimated from your trips)", "Depois de energia e desgaste (estimado com suas viagens)");
         put("w_trips", "{0} viajes", "{0} trips", "{0} viagens");
         put("w_per_trip", "{0} por viaje, en promedio", "{0} per trip on average", "{0} por viagem, em média");
+        put("paused_line", "⏸ Lectura en pausa: no verás tarjetas.", "⏸ Reading paused: no cards.", "⏸ Leitura pausada: sem cartões.");
+        put("resume", "Reanudar", "Resume", "Retomar");
         put("q_heading", "Rumbo a casa", "Heading home", "Rumo a casa");
         put("q_commute", "Camino a casa", "Way home", "Caminho de casa");
         put("q_commute_nohome", "Camino a casa (guarda tu casa)", "Way home (save your home)", "Caminho de casa (salve sua casa)");
