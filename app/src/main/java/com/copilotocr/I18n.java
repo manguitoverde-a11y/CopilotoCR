@@ -415,6 +415,8 @@ public final class I18n {
         put("place_type_hint", "Escribe un barrio, distrito o cantón y elige de la lista: Copiloto lo guarda como lo escribe Uber.",
                 "Type a neighbourhood, district or canton and pick from the list: Copiloto saves it the way Uber writes it.",
                 "Digite um bairro, distrito ou cantão e escolha da lista: o Copiloto salva como a Uber escreve.");
+        put("zone_maybe", "{0} quizás en zona: {1} (Uber no dijo el cantón)", "{0} maybe in zone: {1} (Uber gave no canton)", "{0} talvez em zona: {1} (a Uber não disse o cantão)");
+        put("cash_trip", "💵 Viaje en EFECTIVO: aún puedes cancelar antes de recoger", "💵 CASH trip: you can still cancel before pickup", "💵 Viagem em DINHEIRO: ainda dá para cancelar antes de buscar");
         put("kept", "limpio", "kept", "líquido");
         put("health_ok", "Todo listo. Lee tus ofertas, aunque uses Waze.", "All set. Reading your offers, even over Waze.", "Tudo pronto. Lendo suas ofertas, mesmo com o Waze.");
         put("health_fix", "Falta algo para leer tus ofertas. Toca aquí.", "Something's missing to read your offers. Tap here.", "Falta algo para ler suas ofertas. Toque aqui.");

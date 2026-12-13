@@ -54,6 +54,20 @@ public class Zone {
         return matchesAny(terms, location);
     }
 
+    /**
+     * Uber sometimes prints only a neighbourhood with no canton ("PUEBLO NUEVO"). Then the precise match can't
+     * work, but a zone that STARTS with that name may well be the place. Used for a yellow "possibly" note only.
+     */
+    public boolean maybe(String location) {
+        List<String> loc = segments(location);
+        if (loc.size() != 1 || terms == null) return false;
+        for (String entry : terms.split(",")) {
+            List<String> want = segments(entry);
+            if (!want.isEmpty() && want.get(0).equals(loc.get(0))) return true;
+        }
+        return false;
+    }
+
     public static boolean matchesAny(String entries, String location) {
         List<String> loc = segments(location);
         if (loc.isEmpty() || entries == null) return false;

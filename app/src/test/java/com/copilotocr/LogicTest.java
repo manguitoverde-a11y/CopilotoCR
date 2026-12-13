@@ -812,4 +812,28 @@ public class LogicTest {
         Evaluation e = Evaluation.of(o, p, Collections.emptyList(), 8);
         assertNotEquals(Evaluation.EXCELLENT, e.verdict);
     }
+
+    // ---------- Dec 13 ----------
+    @Test public void fareThatLostItsDecimalIsRepaired() {
+        Offer o = OfferParser.parse(java.util.Arrays.asList("Uber Priority Exclusiva", "221755 CRC", "4,87 (2056)",
+                "A 7 min (1.9 km) de distancia", "Calle Los Morera, SAN ANTONIO - ALAJUELA", "Viaje: 10 min (2.7 km)",
+                "CITY MALL - ALAJUELA - ALAJUELA", "Aceptar"));
+        assertNotNull(o);
+        assertTrue(OfferParser.consistent(o));
+        assertEquals(2217.55, o.fare, 0.01);
+    }
+
+    @Test public void placeWithoutCantonMayBeAZone() {
+        Profile p = en(Profile.defaults(Profile.ELECTRIC));
+        Offer o = noBoost();
+        o.dropoffLoc = "PUEBLO NUEVO";
+        List<Zone> zones = new ArrayList<>();
+        Zone z = new Zone(); z.terms = "PUEBLO NUEVO - ALAJUELA - ALAJUELA"; z.label = "Pueblo Nuevo"; z.level = Zone.DANGER; zones.add(z);
+        Evaluation e = Evaluation.of(o, p, zones, 12);
+        assertEquals(Evaluation.RISK_CAUTION, e.risk);
+        assertTrue(e.riskLines.get(0).contains("maybe"));
+        assertFalse(e.top);
+        o.dropoffLoc = "PUEBLO NUEVO - ALAJUELA - ALAJUELA";
+        assertEquals(Evaluation.RISK_DANGER, Evaluation.of(o, p, zones, 12).risk);
+    }
 }

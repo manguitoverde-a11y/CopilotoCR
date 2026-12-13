@@ -135,6 +135,9 @@ public class Evaluation {
                 String lvl = Zone.DANGER.equals(z.level) ? RISK_DANGER : RISK_CAUTION;
                 if (z.appliesTo(Zone.PICKUP) && z.matches(o.pickupLoc)) { e.addZone(z, e.t("side_pickup")); e.pickupLevel = worse(e.pickupLevel, lvl); }
                 if (z.appliesTo(Zone.DROPOFF) && z.matches(o.dropoffLoc)) { e.addZone(z, e.t("side_dropoff")); e.dropoffLevel = worse(e.dropoffLevel, lvl); }
+                // Uber printed only "PUEBLO NUEVO" (no canton): maybe your zone, so at least yellow
+                if (z.appliesTo(Zone.PICKUP) && z.maybe(o.pickupLoc)) { e.maybeZone(z, e.t("side_pickup")); e.pickupLevel = worse(e.pickupLevel, RISK_CAUTION); }
+                if (z.appliesTo(Zone.DROPOFF) && z.maybe(o.dropoffLoc)) { e.maybeZone(z, e.t("side_dropoff")); e.dropoffLevel = worse(e.dropoffLevel, RISK_CAUTION); }
             }
         }
         // Rider signals
@@ -239,6 +242,14 @@ public class Evaluation {
     }
 
     private final java.util.HashMap<String, Integer> zoneLineAt = new java.util.HashMap<>();
+
+    private void maybeZone(Zone z, String side) {
+        if (zoneLineAt.containsKey(side)) return;
+        zoneLineAt.put(side, riskLines.size());
+        riskLines.add(t("zone_maybe", side, z.label));
+        warnings.add(t("v_caution", z.label));
+        if (!RISK_DANGER.equals(risk)) risk = RISK_CAUTION;
+    }
 
     private void addZone(Zone z, String side) {
         boolean danger = Zone.DANGER.equals(z.level);

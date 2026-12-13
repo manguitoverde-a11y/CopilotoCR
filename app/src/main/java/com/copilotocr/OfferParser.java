@@ -288,6 +288,12 @@ public final class OfferParser {
      */
     public static boolean consistent(Offer o) {
         if (o.fare < 300 || o.fare > 300000) return false;
+        // A fare that lost its decimal comma ("2.217,55" read as 221755) is far above anything Uber pays per km
+        double km = o.tripKm > 0 ? o.tripKm : o.totalKm;
+        if (km > 0 && o.fare > 4000 + 3000 * km) {
+            if (o.fare / 100 <= 4000 + 3000 * km && o.fare / 100 >= 140 * km) o.fare = Math.round(o.fare) / 100.0;
+            else return false;
+        }
         if (o.pickupKm > 0 && o.tripKm > 0 && !kmOk(o.pickupKm + o.tripKm, o.totalKm)) {
             if (kmOk(o.pickupKm / 10 + o.tripKm, o.totalKm)) o.pickupKm = r1(o.pickupKm / 10);
             else if (kmOk(o.pickupKm + o.tripKm / 10, o.totalKm)) o.tripKm = r1(o.tripKm / 10);

@@ -328,8 +328,16 @@ public class OfferService extends AccessibilityService {
         Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal, topBar);
         current = e;
         anchorTop = uberCardTop(items, offer);
-        show(e);
-        speak(e.spoken(profile.voiceMode), profile.lang);
+        // Settle first: Uber's card slides in and its orange alert colour / bottom lines can arrive a moment
+        // later. A first look that isn't red waits ~1.5 s for a second look, so a card never flips rainbow → red.
+        handler.removeCallbacks(settleShow);
+        if (!again) cashWarned = false;   // a new offer: the next trip's cash warning may fire again
+        boolean redNow = Evaluation.RISK_DANGER.equals(e.risk);
+        if (redNow || again || card != null) showAndSpeak(e, profile);
+        else {
+            settleShow = () -> { if (current == e) showAndSpeak(e, profile); };
+            handler.postDelayed(settleShow, 1500);
+        }
         if (again && lastLoggedId > 0) {
             try { store.updateLog(lastLoggedId, e); } catch (Exception ignored) {}
             currentRowId = lastLoggedId;
@@ -692,6 +700,19 @@ public class OfferService extends AccessibilityService {
     private String lastOfferDrop, acceptedDrop;
     private long lastTripLog;
 
+    private Runnable settleShow = () -> {};
+    private Evaluation spokenFor;
+
+    private void showAndSpeak(Evaluation e, Profile profile) {
+        show(e);
+        if (spokenFor == null || !OfferParser.sameOffer(spokenFor.offer, e.offer)) {
+            spokenFor = e;
+            speak(e.spoken(profile.voiceMode), profile.lang);
+        }
+    }
+
+    private boolean cashWarned;
+
     private void watchTrip(int state, List<String> texts, String source) {
         long now = System.currentTimeMillis();
         Profile p = store.profile();
@@ -706,6 +727,23 @@ public class OfferService extends AccessibilityService {
             store.cachePoint(Text.norm(acceptedDrop), here.clone());
             store.setDiag("geo", stamp() + " aprendido: " + acceptedDrop);
             acceptedDrop = null;
+        }
+        // Uber's offer card no longer says "Efectivo"; the trip screen does, right after you accept.
+        // Warn once per trip, while there's still time to cancel before the pickup.
+        if (!cashWarned && texts != null) {
+            for (String t : texts) {
+                String l = t.toLowerCase(java.util.Locale.ROOT);
+                if (l.contains("en efectivo") || l.contains("pays in cash") || l.contains("pagará en efectivo")) {
+                    cashWarned = true;
+                    try {
+                        Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                        if (v != null) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 300, 150, 300}, -1));
+                    } catch (Exception ignored) {}
+                    showPill(I18n.t(p.lang, "cash_trip"), true);
+                    store.setDiag("cash", stamp() + " viaje en efectivo avisado");
+                    break;
+                }
+            }
         }
         if (state != TripWatch.NONE) lastTripState = state;
         if (tripWatch.update(state, now, acceptedTripMin) && p.remindEnd) {
