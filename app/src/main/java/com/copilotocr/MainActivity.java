@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         super.onResume();
         KeepAlive.repair(this);
         KeepAlive.scheduleWatchdog(this);
+        if (OfferService.instance != null) { try { OfferService.instance.wake(); } catch (Throwable ignored) {} }
         if (updateState != null && updateState.equals(t("update_installing"))) updateState = null; // prompt was cancelled
         show(page);
         // Look for a new build at most every 6 hours (only reads the public release page)
@@ -823,6 +824,21 @@ public class MainActivity extends Activity {
             tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             TextView go = text(r, t("resume"), 14, AMBER, MED);
             r.setOnClickListener(v -> { store.setPaused(false); show(HOME); });
+            return;
+        }
+        // Switched on in Android but not actually running (killed, or stuck): say so and offer the fix
+        if (KeepAlive.readerEnabled(this) && (OfferService.instance == null || !OfferService.instance.healthy())) {
+            LinearLayout r = hrow(content);
+            r.setPadding(dp(14), dp(12), dp(14), dp(12));
+            r.setBackground(shape(0x26FF3B30, 14, 0x99FF3B30));
+            ((LinearLayout.LayoutParams) r.getLayoutParams()).topMargin = dp(12);
+            TextView tv = text(r, t("reader_stuck"), 14, TXT, MED);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            text(r, t("fix"), 14, ROSE, MED);
+            r.setOnClickListener(v -> {
+                if (OfferService.instance != null) { OfferService.instance.restart(); toast(t("reader_restarted")); show(HOME); }
+                else startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            });
             return;
         }
         boolean ok = keepAliveOk();

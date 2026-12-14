@@ -102,6 +102,7 @@ public class OfferService extends AccessibilityService {
     private final Runnable ocrTick = new Runnable() {
         @Override public void run() {
             long now = SystemClock.uptimeMillis();
+            lastTickAt = now;
             try {
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
                 boolean awake = pm == null || pm.isInteractive();
@@ -134,6 +135,25 @@ public class OfferService extends AccessibilityService {
     };
 
     private boolean tickRunning, shiftReading;
+    /** Heartbeat: when the reading loop last ran. A loop that "runs" but hasn't ticked in 10 s is stuck. */
+    volatile long lastTickAt = SystemClock.uptimeMillis();
+
+    /** Throws away any stuck state and starts reading again (Hoy's "Reiniciar lector", or the self-check). */
+    void restart() {
+        handler.removeCallbacks(ocrTick);
+        handler.removeCallbacks(settleShow);
+        tickRunning = false;
+        ocrBusy = false;
+        lastOcrLooksLikeOffer = false;
+        try { closeQuickPanel(); } catch (Throwable ignored) {}
+        store.setDiag("error", stamp() + " lector reiniciado");
+        wake();
+    }
+
+    /** True when the reader is alive: either sleeping on purpose, or ticking. */
+    boolean healthy() {
+        return !tickRunning || SystemClock.uptimeMillis() - lastTickAt < 10_000;
+    }
     private long lastUberEvent = SystemClock.uptimeMillis();
 
     /** Wakes the reader (Uber did something). */
@@ -194,6 +214,8 @@ public class OfferService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
+            // Self-check: the loop says it's running but hasn't ticked in 10 s → it's stuck. Start it again.
+            if (!healthy()) restart();
             if (event != null && event.getPackageName() != null && UBER_DRIVER.contentEquals(event.getPackageName())) {
                 if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastUberWindowEvent = SystemClock.uptimeMillis();
                 wake();
