@@ -78,6 +78,7 @@ public class OfferService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         store = new Store(this);
+        new Thread(() -> { try { store.maintain(); } catch (Throwable ignored) {} }).start();
         // If Copiloto ever crashes, keep the reason for Diagnóstico before Android restarts it
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
@@ -370,7 +371,7 @@ public class OfferService extends AccessibilityService {
         if (redNow || again || card != null) showAndSpeak(e, profile);
         else {
             settleShow = () -> { if (current == e) showAndSpeak(e, profile); };
-            handler.postDelayed(settleShow, 1500);
+            handler.postDelayed(settleShow, 1000);
         }
         if (again && lastLoggedId > 0) {
             try { store.updateLog(lastLoggedId, e); } catch (Exception ignored) {}

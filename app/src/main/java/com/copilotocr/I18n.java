@@ -447,6 +447,9 @@ public final class I18n {
         put("reader_restarted", "Lector reiniciado", "Reader restarted", "Leitor reiniciado");
         put("paused_line", "⏸ Lectura en pausa: no verás tarjetas.", "⏸ Reading paused: no cards.", "⏸ Leitura pausada: sem cartões.");
         put("resume", "Reanudar", "Resume", "Retomar");
+        put("w_history", "TUS SEMANAS", "YOUR WEEKS", "SUAS SEMANAS");
+        put("w_this", "Esta", "This", "Esta");
+        put("w_history_note", "Ganado ÷ horas conectado. ▲▼ = cambio de ₡/h contra la semana anterior.", "Earned ÷ hours online. ▲▼ = ₡/h change vs the week before.", "Ganho ÷ horas conectado. ▲▼ = mudança de ₡/h contra a semana anterior.");
         put("q_heading", "Rumbo a casa", "Heading home", "Rumo a casa");
         put("q_commute", "Camino a casa", "Way home", "Caminho de casa");
         put("q_commute_nohome", "Camino a casa (guarda tu casa)", "Way home (save your home)", "Caminho de casa (salve sua casa)");

@@ -29,6 +29,37 @@ public final class Days {
         public double realPerHour() { return hasData() ? net() / (onlineMin / 60.0) : -1; }
     }
 
+    /** A work week (Monday → Sunday, like Uber's), added up from its days. */
+    public static final class WeekSum {
+        public long start;               // Monday 00:00
+        public double earned, net, onlineMin;
+        public int trips, daysWorked;
+        public double perHour() { return onlineMin >= 30 ? earned / (onlineMin / 60.0) : -1; }
+        public double netPerHour() { return onlineMin >= 30 ? net / (onlineMin / 60.0) : -1; }
+    }
+
+    /** Groups days into Monday-to-Sunday weeks, newest first. Weeks with no work are left out. */
+    public static java.util.List<WeekSum> weeks(java.util.List<Day> days) {
+        java.util.LinkedHashMap<Long, WeekSum> map = new java.util.LinkedHashMap<>();
+        for (Day d : days) {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(d.start + 3 * 3600_000L);
+            int back = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;   // Monday = 0
+            long monday = dayStart(d.start - back * DAY + 3 * 3600_000L);
+            WeekSum w = map.get(monday);
+            if (w == null) { w = new WeekSum(); w.start = monday; map.put(monday, w); }
+            if (d.earned() <= 0 && d.onlineMin <= 0) continue;
+            w.earned += Math.max(0, d.earned());
+            w.net += d.net();
+            w.onlineMin += d.onlineMin;
+            w.trips += d.trips;
+            w.daysWorked++;
+        }
+        java.util.List<WeekSum> out = new java.util.ArrayList<>();
+        for (WeekSum w : map.values()) if (w.daysWorked > 0) out.add(0, w);
+        return out;
+    }
+
     public static final int NO_DATA = 0, BAD = 1, OK = 2, GOOD = 3;
 
     /** Good day = real ₡/h at or above the hourly goal; OK = within 25% of it; else bad. */

@@ -58,7 +58,30 @@ public class Store extends SQLiteOpenHelper {
         try {
             db.execSQL("CREATE INDEX IF NOT EXISTS offers_ts ON offers(ts)");
             db.execSQL("CREATE INDEX IF NOT EXISTS trips_ts ON trips(ts)");
-            db.execSQL("DELETE FROM offers WHERE ts < ?", new Object[]{System.currentTimeMillis() - 90L * 86_400_000L});
+        } catch (Exception ignored) {}
+        // Frozen day summaries (kept forever, a few numbers per day) so old offers can be deleted
+        for (String col : new String[]{"saved_trips INTEGER", "saved_fares REAL", "saved_costs REAL", "saved_best REAL"}) {
+            try { db.execSQL("ALTER TABLE days ADD COLUMN " + col); } catch (Exception ignored) {}
+        }
+    }
+
+    /**
+     * Keeps the phone light: offers are only needed in detail for a week. Before deleting them, each finished
+     * day is frozen into its summary (trips, money, costs, best trip), so week-to-week history stays forever.
+     */
+    public void maintain() {
+        try {
+            long cutoff = Days.dayStart(System.currentTimeMillis()) - 7 * Days.DAY;
+            SQLiteDatabase db = getWritableDatabase();
+            for (Days.Day d : days(60)) {
+                if (d.start >= cutoff) continue;
+                if (d.trips == 0 && d.uberEarned < 0 && d.onlineMin == 0) continue;
+                db.execSQL("INSERT OR IGNORE INTO days (day) VALUES (?)", new Object[]{d.start});
+                db.execSQL("UPDATE days SET saved_trips = ?, saved_fares = ?, saved_costs = ?, saved_best = ? WHERE day = ? AND saved_trips IS NULL",
+                        new Object[]{d.trips, d.fares, d.costs, d.bestNet, d.start});
+            }
+            db.execSQL("DELETE FROM offers WHERE ts < ?", new Object[]{cutoff});
+            db.execSQL("DELETE FROM trips WHERE ts < ?", new Object[]{cutoff - 120L * Days.DAY});
         } catch (Exception ignored) {}
     }
 
@@ -179,7 +202,7 @@ public class Store extends SQLiteOpenHelper {
     public double keepRatio() {
         try (Cursor c = getReadableDatabase().rawQuery(
                 "SELECT COALESCE(SUM(net),0), COALESCE(SUM(fare),0) FROM offers WHERE ts >= ? AND fare > 0",
-                new String[]{String.valueOf(System.currentTimeMillis() - 30L * 86_400_000L)})) {
+                new String[]{String.valueOf(System.currentTimeMillis() - 7L * 86_400_000L)})) {
             if (c.moveToFirst() && c.getDouble(1) > 0) return Math.max(0.3, Math.min(1, c.getDouble(0) / c.getDouble(1)));
         } catch (Exception ignored) {}
         return 0.8;
@@ -424,9 +447,14 @@ public class Store extends SQLiteOpenHelper {
             long end = Days.dayStart(start + Days.DAY + 3 * 3600_000L);
             Days.Day d = new Days.Day();
             d.start = start;
-            try (Cursor c = db.rawQuery("SELECT uber_earned, online_min FROM days WHERE day = ?", new String[]{String.valueOf(start)})) {
-                if (c.moveToFirst()) { d.uberEarned = c.getDouble(0); d.onlineMin = c.getDouble(1); }
-            }
+            boolean frozen = false;
+            try (Cursor c = db.rawQuery("SELECT uber_earned, online_min, saved_trips, saved_fares, saved_costs, saved_best FROM days WHERE day = ?", new String[]{String.valueOf(start)})) {
+                if (c.moveToFirst()) {
+                    d.uberEarned = c.getDouble(0); d.onlineMin = c.getDouble(1);
+                    if (!c.isNull(2)) { frozen = true; d.trips = c.getInt(2); d.fares = c.getDouble(3); d.costs = c.getDouble(4); d.bestNet = c.getDouble(5); }
+                }
+            } catch (Exception ignored) {}
+            if (frozen) { out.add(d); continue; }
             try (Cursor c = db.rawQuery("SELECT COUNT(*), COALESCE(SUM(fare),0), COALESCE(SUM(fare - net),0), COALESCE(MAX(net),0) "
                     + "FROM offers WHERE accepted = 1 AND ts >= ? AND ts < ?", new String[]{String.valueOf(start), String.valueOf(end)})) {
                 if (c.moveToFirst()) { d.trips = c.getInt(0); d.fares = c.getDouble(1); d.costs = c.getDouble(2); d.bestNet = c.getDouble(3); }

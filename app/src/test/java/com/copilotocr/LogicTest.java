@@ -856,4 +856,24 @@ public class LogicTest {
         assertEquals(w.trips, back.trips);
         assertEquals(w.label, back.label);
     }
+
+    @Test public void daysGroupIntoMondayWeeks() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, java.util.Calendar.DECEMBER, 7, 12, 0);   // Monday
+        long mon = Days.dayStart(c.getTimeInMillis());
+        List<Days.Day> days = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {                          // Mon 7 → Tue 15
+            Days.Day d = new Days.Day();
+            d.start = Days.dayStart(mon + i * Days.DAY + 3 * 3600_000L);
+            d.uberEarned = 10000; d.onlineMin = 120; d.trips = 4;
+            days.add(d);
+        }
+        List<Days.WeekSum> w = Days.weeks(days);
+        assertEquals(2, w.size());
+        assertEquals(2, w.get(0).daysWorked);                // newest first: Mon 14 + Tue 15
+        assertEquals(7, w.get(1).daysWorked);
+        assertEquals(70000, w.get(1).earned, 0.1);
+        assertEquals(28, w.get(1).trips);
+        assertEquals(5000, w.get(1).perHour(), 0.1);
+    }
 }

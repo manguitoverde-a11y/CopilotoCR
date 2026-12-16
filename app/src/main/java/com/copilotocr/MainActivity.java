@@ -1004,7 +1004,7 @@ public class MainActivity extends Activity {
         }
         embedded = true;
         try {
-            if ("week".equals(dataTab)) { embedded = false; uberWeek(); embedded = true; weekModule(store.days(7)); }
+            if ("week".equals(dataTab)) { embedded = false; uberWeek(); weekHistory(); embedded = true; weekModule(store.days(7)); }
             else if ("map".equals(dataTab)) mapPage();
             else history();
         } finally { embedded = false; }
@@ -1091,6 +1091,42 @@ public class MainActivity extends Activity {
         int m = (int) Math.round(w.onlineMin);
         bentoSquare(r2, R.drawable.ic_car, ACCENT, t("w_trips", w.trips), m / 60 + " h " + m % 60, TXT,
                 w.perTrip() > 0 ? t("w_per_trip", Text.crc(w.perTrip())) : "", SUB);
+    }
+
+    /** Previous work weeks, newest first: money, hours, trips and ₡/h, with ▲▼ against the week before. */
+    private void weekHistory() {
+        List<Days.WeekSum> ws = Days.weeks(store.days(70));
+        if (ws.size() < 1) return;
+        caps(content, t("w_history")).setPadding(dp(4), dp(18), 0, 0);
+        LinearLayout box = bentoTile(content, SURFACE, LINE);
+        box.setPadding(dp(14), dp(4), dp(14), dp(4));
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM", new Locale(store.lang()));
+        for (int i = 0; i < ws.size() && i < 10; i++) {
+            Days.WeekSum w = ws.get(i);
+            Days.WeekSum prev = i + 1 < ws.size() ? ws.get(i + 1) : null;
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.VERTICAL);
+            r.setPadding(0, dp(10), 0, dp(10));
+            if (i > 0) { View sep = new View(this); sep.setBackgroundColor(LINE); box.addView(sep, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)); }
+            box.addView(r);
+            LinearLayout top = hrow(r);
+            TextView lbl = text(top, (i == 0 ? t("w_this") + " · " : "") + f.format(new java.util.Date(w.start)) + " – " + f.format(new java.util.Date(w.start + 6 * Days.DAY)), 13, SUB, REG);
+            lbl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            text(top, Text.crc(w.earned), 16, TXT, MED);
+            int m = (int) Math.round(w.onlineMin);
+            double ph = w.perHour();
+            String arrow = "";
+            int col = SUB;
+            if (prev != null && ph > 0 && prev.perHour() > 0) {
+                double diff = ph - prev.perHour();
+                arrow = (diff >= 0 ? "  ▲ " : "  ▼ ") + Text.crc(Math.abs(diff)) + "/h";
+                col = diff >= 0 ? MINT : AMBER;
+            }
+            LinearLayout bot = hrow(r);
+            text(bot, m / 60 + " h " + m % 60 + " · " + t("w_trips", w.trips) + " · " + (ph > 0 ? Text.crc(ph) + "/h" : "—"), 12, SUB, REG);
+            if (!arrow.isEmpty()) text(bot, arrow, 12, col, MED);
+        }
+        note(content, t("w_history_note")).setPadding(dp(4), dp(6), 0, 0);
     }
 
     private void saveSafety() { store.saveProfile(draft); show(SAFETY); }
