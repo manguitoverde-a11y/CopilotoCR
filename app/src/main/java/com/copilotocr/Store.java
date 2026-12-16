@@ -60,7 +60,8 @@ public class Store extends SQLiteOpenHelper {
             db.execSQL("CREATE INDEX IF NOT EXISTS trips_ts ON trips(ts)");
         } catch (Exception ignored) {}
         // Frozen day summaries (kept forever, a few numbers per day) so old offers can be deleted
-        for (String col : new String[]{"saved_trips INTEGER", "saved_fares REAL", "saved_costs REAL", "saved_best REAL"}) {
+        try { db.execSQL("ALTER TABLE offers ADD COLUMN cash INTEGER DEFAULT 0"); } catch (Exception ignored) {}
+        for (String col : new String[]{"saved_trips INTEGER", "saved_fares REAL", "saved_costs REAL", "saved_best REAL", "saved_cash REAL"}) {
             try { db.execSQL("ALTER TABLE days ADD COLUMN " + col); } catch (Exception ignored) {}
         }
     }
@@ -77,8 +78,9 @@ public class Store extends SQLiteOpenHelper {
                 if (d.start >= cutoff) continue;
                 if (d.trips == 0 && d.uberEarned < 0 && d.onlineMin == 0) continue;
                 db.execSQL("INSERT OR IGNORE INTO days (day) VALUES (?)", new Object[]{d.start});
-                db.execSQL("UPDATE days SET saved_trips = ?, saved_fares = ?, saved_costs = ?, saved_best = ? WHERE day = ? AND saved_trips IS NULL",
-                        new Object[]{d.trips, d.fares, d.costs, d.bestNet, d.start});
+                double cash = cashSplit(d.start, d.start + Days.DAY)[0];
+                db.execSQL("UPDATE days SET saved_trips = ?, saved_fares = ?, saved_costs = ?, saved_best = ?, saved_cash = ? WHERE day = ? AND saved_trips IS NULL",
+                        new Object[]{d.trips, d.fares, d.costs, d.bestNet, cash, d.start});
             }
             db.execSQL("DELETE FROM offers WHERE ts < ?", new Object[]{cutoff});
             db.execSQL("DELETE FROM trips WHERE ts < ?", new Object[]{cutoff - 120L * Days.DAY});
@@ -122,6 +124,7 @@ public class Store extends SQLiteOpenHelper {
         p.nightToMin = prefs.getInt("nightToMin", p.nightToMin);
         p.checkHighPay = prefs.getBoolean("checkHighPay", true);
         p.cashWarn = prefs.getBoolean("cashWarn", true);
+        p.weeklyGoal = prefs.getFloat("weeklyGoal", 0);
         p.commute = prefs.getBoolean("commute", false);
         p.commuteWeekdays = prefs.getBoolean("commuteWeekdays", true);
         p.commuteStartMin = prefs.getInt("commuteStartMin", p.commuteStartMin);
@@ -155,7 +158,7 @@ public class Store extends SQLiteOpenHelper {
                 .putFloat("feePercent", (float) p.feePercent).putFloat("targetPerHour", (float) p.targetPerHour)
                 .putInt("minRiderTrips", p.minRiderTrips).putFloat("minRating", (float) p.minRating)
                 .putBoolean("avoidCash", p.avoidCash).putBoolean("unverifiedNewRed", p.unverifiedNewRed)
-                .putInt("nightFromMin", p.nightFromMin).putInt("nightToMin", p.nightToMin).putBoolean("checkHighPay", p.checkHighPay).putBoolean("cashWarn", p.cashWarn)
+                .putInt("nightFromMin", p.nightFromMin).putInt("nightToMin", p.nightToMin).putBoolean("checkHighPay", p.checkHighPay).putBoolean("cashWarn", p.cashWarn).putFloat("weeklyGoal", (float) p.weeklyGoal)
                 .putBoolean("commute", p.commute).putBoolean("commuteWeekdays", p.commuteWeekdays)
                 .putInt("commuteStartMin", p.commuteStartMin).putInt("arriveByMin", p.arriveByMin).putInt("maxExtraMin", p.maxExtraMin)
                 .putBoolean("strictAfterDark", p.strictAfterDark)
@@ -342,6 +345,43 @@ public class Store extends SQLiteOpenHelper {
     }
 
     /** The driver took this offer (detected when Uber moves on to the trip screens). */
+    /** The trip screen said the rider pays cash: remember it on that offer. */
+    public void markCash(long id) {
+        if (id <= 0) return;
+        try { getWritableDatabase().execSQL("UPDATE offers SET cash = 1 WHERE id = ?", new Object[]{id}); } catch (Exception ignored) {}
+    }
+
+    /** {cash, card} fares of accepted trips in [from, to), including days already frozen. */
+    public double[] cashSplit(long from, long to) {
+        double cash = 0, card = 0;
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.rawQuery("SELECT COALESCE(SUM(CASE WHEN cash = 1 THEN fare ELSE 0 END),0), COALESCE(SUM(CASE WHEN cash = 1 THEN 0 ELSE fare END),0) "
+                + "FROM offers WHERE accepted = 1 AND ts >= ? AND ts < ?", new String[]{String.valueOf(from), String.valueOf(to)})) {
+            if (c.moveToFirst()) { cash = c.getDouble(0); card = c.getDouble(1); }
+        } catch (Exception ignored) {}
+        try (Cursor c = db.rawQuery("SELECT COALESCE(SUM(saved_cash),0), COALESCE(SUM(saved_fares),0) FROM days WHERE day >= ? AND day < ? AND saved_trips IS NOT NULL",
+                new String[]{String.valueOf(from), String.valueOf(to)})) {
+            if (c.moveToFirst()) { cash += c.getDouble(0); card += Math.max(0, c.getDouble(1) - c.getDouble(0)); }
+        } catch (Exception ignored) {}
+        return new double[]{cash, card};
+    }
+
+    /** Adds a drop-off you marked 👎 as your own yellow zone (once). */
+    public void addThumbsDownZone(String dropoffLoc) {
+        if (dropoffLoc == null || dropoffLoc.trim().isEmpty()) return;
+        List<Zone> zs = zones();
+        String terms = dropoffLoc.trim().toUpperCase(java.util.Locale.ROOT);
+        for (Zone z : zs) if (terms.equalsIgnoreCase(z.terms)) return;
+        Zone z = new Zone();
+        z.terms = terms;
+        z.label = Evaluation.place(dropoffLoc) + " 👎";
+        z.level = Zone.CAUTION;
+        z.appliesTo = Zone.BOTH;
+        z.note = "Marcado por ti";
+        zs.add(z);
+        saveZones(zs);
+    }
+
     public void markAccepted(long id, boolean accepted) {
         ContentValues v = new ContentValues();
         v.put("accepted", accepted ? 1 : 0);

@@ -451,6 +451,15 @@ public final class I18n {
         put("w_this", "Esta", "This", "Esta");
         put("w_history_note", "Ganado ÷ horas conectado. ▲▼ = cambio de ₡/h contra la semana anterior.", "Earned ÷ hours online. ▲▼ = ₡/h change vs the week before.", "Ganho ÷ horas conectado. ▲▼ = mudança de ₡/h contra a semana anterior.");
         put("learn_size", "{0} KB · se guardan 7 días · se envían hoy y ayer", "{0} KB · kept 7 days · sends today and yesterday", "{0} KB · guarda 7 dias · envia hoje e ontem");
+        put("rate_q", "¿Qué tal {0}?", "How was {0}?", "Como foi {0}?");
+        put("rate_saved", "Guardado: te avisaré en amarillo", "Saved: you'll get a yellow warning", "Salvo: vou avisar em amarelo");
+        put("wk_title", "Esta semana", "This week", "Esta semana");
+        put("wk_pace", "A este ritmo: {0} el domingo", "At this pace: {0} by Sunday", "Neste ritmo: {0} no domingo");
+        put("wk_goal", "Meta semanal {0}", "Weekly goal {0}", "Meta semanal {0}");
+        put("wk_cash", "💵 {0} efectivo · 💳 {1} tarjeta", "💵 {0} cash · 💳 {1} card", "💵 {0} dinheiro · 💳 {1} cartão");
+        put("bh_title", "TUS MEJORES HORAS", "YOUR BEST HOURS", "SUAS MELHORES HORAS");
+        put("bh_note", "Lo que ganas en promedio en cada bloque de 3 horas, de tus viajes reales. Más verde = más plata.", "What you earn on average in each 3-hour block, from your real trips. Greener = more money.", "O que você ganha em média em cada bloco de 3 horas, das suas viagens reais. Mais verde = mais dinheiro.");
+        put("bh_none", "Faltan viajes para saber tus mejores horas (mínimo 10).", "Not enough trips yet to know your best hours (10 minimum).", "Faltam viagens para saber suas melhores horas (mínimo 10).");
         put("q_heading", "Rumbo a casa", "Heading home", "Rumo a casa");
         put("q_commute", "Camino a casa", "Way home", "Caminho de casa");
         put("q_commute_nohome", "Camino a casa (guarda tu casa)", "Way home (save your home)", "Caminho de casa (salve sua casa)");

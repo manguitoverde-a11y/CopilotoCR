@@ -716,8 +716,10 @@ public class OfferService extends AccessibilityService {
         for (String s : texts) {
             if (ACCEPTED.matcher(s).find()) {
                 store.markAccepted(pendingRowId, true);
+                acceptedRowId = pendingRowId;
                 acceptedTripMin = lastOfferTripMin;
                 acceptedDrop = lastOfferDrop;
+                rateDrop = lastOfferDrop;
                 pendingRowId = -1; offerGoneAt = 0;
                 Profile p = store.profile();
                 if (store.goalReachedToday(p) && !store.goalNoticeShownToday()) {
@@ -733,7 +735,8 @@ public class OfferService extends AccessibilityService {
     // ---------------- "¿Ya terminaste el viaje?" ----------------
     private final TripWatch tripWatch = new TripWatch();
     private int lastOfferTripMin, acceptedTripMin, lastTripState = -1;
-    private String lastOfferDrop, acceptedDrop;
+    private String lastOfferDrop, acceptedDrop, rateDrop;
+    private long acceptedRowId = -1;
     private long lastTripLog;
 
     private Runnable settleShow = () -> {};
@@ -757,6 +760,11 @@ public class OfferService extends AccessibilityService {
             lastTripLog = now;
             store.appendLearning("TRIP " + state + " via " + source + " " + stamp() + "\n" + String.join("\n", texts));
         }
+        // Trip just ended: one tap to rate the drop-off. 👎 makes it your own yellow zone.
+        if (state == TripWatch.DONE && lastTripState == TripWatch.IN_TRIP && rateDrop != null && !rateDrop.isEmpty()) {
+            showRatePill(rateDrop, p.lang);
+            rateDrop = null;
+        }
         // Camino a casa learns where places really are: at the end of a trip, the GPS point is the drop-off.
         if (state == TripWatch.DONE && lastTripState == TripWatch.IN_TRIP && acceptedDrop != null && !acceptedDrop.isEmpty()
                 && here != null && now - hereAt < 2 * 60_000L) {
@@ -776,6 +784,7 @@ public class OfferService extends AccessibilityService {
                         if (v != null) v.vibrate(VibrationEffect.createWaveform(new long[]{0, 300, 150, 300}, -1));
                     } catch (Exception ignored) {}
                     showPill(I18n.t(p.lang, "cash_trip"), true);
+                    store.markCash(acceptedRowId);
                     store.setDiag("cash", stamp() + " viaje en efectivo avisado");
                     break;
                 }
@@ -1360,6 +1369,41 @@ public class OfferService extends AccessibilityService {
         boolean fresh = lastUberSeen == 0 || now - lastUberSeen > 5 * 60 * 1000L;
         lastUberSeen = now;
         if (fresh) showPill(I18n.t(store.lang(), "pill"), false);
+    }
+
+    private View ratePill;
+
+    private void showRatePill(String drop, String lang) {
+        if (wm == null) return;
+        if (ratePill != null) { try { wm.removeView(ratePill); } catch (Exception ignored) {} ratePill = null; }
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(14), dp(10), dp(10), dp(10));
+        GradientDrawable g = shape(0xF70F1626, 18);
+        g.setStroke(dp(1), 0xFF27365A);
+        box.setBackground(g);
+        TextView q = text(I18n.t(lang, "rate_q", Evaluation.place(drop)), 14, TXT, true);
+        q.setMaxLines(2);
+        box.addView(q, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Runnable close = () -> { if (ratePill != null) { try { wm.removeView(ratePill); } catch (Exception ignored) {} ratePill = null; } };
+        for (String face : new String[]{"👍", "👎"}) {
+            TextView b = text(face, 22, TXT, false);
+            b.setPadding(dp(12), dp(4), dp(12), dp(4));
+            b.setBackground(shape(0xFF1C2740, 12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = dp(8);
+            box.addView(b, lp);
+            b.setOnClickListener(v -> {
+                if ("👎".equals(face)) { store.addThumbsDownZone(drop); showPill(I18n.t(lang, "rate_saved"), false); }
+                close.run();
+            });
+        }
+        WindowManager.LayoutParams lp = overlayParams();
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(70);
+        try { wm.addView(box, lp); ratePill = box; } catch (Exception ignored) {}
+        handler.postDelayed(close, 15_000);
     }
 
     private void showPill(String message, boolean longer) {

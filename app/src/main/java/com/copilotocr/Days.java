@@ -60,6 +60,35 @@ public final class Days {
         return out;
     }
 
+    /** Projected week total if you keep today's pace: earned so far ÷ days elapsed (Mon = 1) × 7. */
+    public static double weekPace(double earnedSoFar, int dayOfWeekMon1) {
+        return dayOfWeekMon1 <= 0 ? earnedSoFar : earnedSoFar / dayOfWeekMon1 * 7;
+    }
+
+    /**
+     * Best hours: average ₡ earned per worked day in each weekday × 3-hour block (6–9 … 21–24).
+     * [weekday Mon=0..6][block 0..5]; -1 where you never worked.
+     */
+    public static double[][] bestHours(java.util.List<Trips.Trip> trips) {
+        double[][] sum = new double[7][6];
+        java.util.Set<String>[][] days = new java.util.HashSet[7][6];
+        for (Trips.Trip t : trips) {
+            if (t.amount <= 0) continue;
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(t.ts);
+            int h = c.get(java.util.Calendar.HOUR_OF_DAY);
+            if (h < 6) continue;
+            int wd = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7, b = Math.min(5, (h - 6) / 3);
+            sum[wd][b] += t.amount;
+            if (days[wd][b] == null) days[wd][b] = new java.util.HashSet<>();
+            days[wd][b].add(c.get(java.util.Calendar.YEAR) + "-" + c.get(java.util.Calendar.DAY_OF_YEAR));
+        }
+        double[][] out = new double[7][6];
+        for (int d = 0; d < 7; d++) for (int b = 0; b < 6; b++)
+            out[d][b] = days[d][b] == null ? -1 : sum[d][b] / days[d][b].size();
+        return out;
+    }
+
     public static final int NO_DATA = 0, BAD = 1, OK = 2, GOOD = 3;
 
     /** Good day = real ₡/h at or above the hourly goal; OK = within 25% of it; else bad. */

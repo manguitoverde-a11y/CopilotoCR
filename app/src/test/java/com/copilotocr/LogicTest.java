@@ -876,4 +876,17 @@ public class LogicTest {
         assertEquals(28, w.get(1).trips);
         assertEquals(5000, w.get(1).perHour(), 0.1);
     }
+
+    @Test public void bestHoursAndWeekPace() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, java.util.Calendar.DECEMBER, 8, 16, 30);   // Tuesday 16:30 → block 15–18
+        List<Trips.Trip> ts = new ArrayList<>();
+        for (int i = 0; i < 2; i++) { Trips.Trip t = new Trips.Trip(); t.ts = c.getTimeInMillis() + i * 600_000L; t.amount = 3000; ts.add(t); }
+        c.add(java.util.Calendar.DAY_OF_YEAR, 7);                // next Tuesday, same block
+        Trips.Trip t = new Trips.Trip(); t.ts = c.getTimeInMillis(); t.amount = 2000; ts.add(t);
+        double[][] g = Days.bestHours(ts);
+        assertEquals(4000, g[1][3], 0.1);                        // (3000+3000+2000) over 2 Tuesdays
+        assertEquals(-1, g[0][0], 0.1);
+        assertEquals(70000, Days.weekPace(20000, 2), 0.1);       // ₡20.000 by Tuesday → ₡70.000 by Sunday
+    }
 }

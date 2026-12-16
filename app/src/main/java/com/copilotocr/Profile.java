@@ -47,6 +47,10 @@ public class Profile {
     public boolean checkHighPay = true;
     /** Vibrate + red banner when the trip screen says the rider pays cash (Uber no longer shows it on the offer). */
     public boolean cashWarn = true;
+    /** Weekly money goal (₡). 0 = six times the daily goal. */
+    public double weeklyGoal = 0;
+
+    public double weekGoal() { return weeklyGoal > 0 ? weeklyGoal : dailyGoal * 6; }
 
     public boolean isNight(int hour) {
         int m = hour * 60;

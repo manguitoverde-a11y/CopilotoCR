@@ -756,6 +756,37 @@ public class MainActivity extends Activity {
             } else {
                 text(ob, t("no_offers"), 13, SUB, REG).setPadding(0, dp(8), 0, 0);
             }
+
+            // This week: money so far, where you'll land at this pace, and cash vs card
+            Days.WeekSum wk = Days.weeks(store.days(7)).isEmpty() ? null : Days.weeks(store.days(7)).get(0);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1;   // Mon = 1
+            long monday = Days.dayStart(System.currentTimeMillis() - (dow - 1) * Days.DAY + 3 * 3600_000L);
+            double wEarned = wk != null && wk.start == monday ? wk.earned : 0;
+            double wGoal = draft.weekGoal();
+            LinearLayout wt = bentoTile(content, SURFACE, LINE);
+            LinearLayout wh = hrow(wt);
+            icon(wh, R.drawable.ic_clock, ACCENT, 16);
+            TextView wl = text(wh, "  " + t("wk_title"), 12, SUB, REG);
+            wl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            text(wh, t("wk_goal", Text.crc(wGoal)), 12, SUB, REG);
+            text(wt, Text.crc(wEarned), 24, TXT, MED).setPadding(0, dp(6), 0, 0);
+            View track = new View(this);
+            LinearLayout bar = new LinearLayout(this);
+            bar.setBackground(shape(SURFACE2, 4, 0));
+            LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
+            blp2.topMargin = dp(8); blp2.bottomMargin = dp(8);
+            wt.addView(bar, blp2);
+            float frac = (float) Math.min(1, wEarned / Math.max(1, wGoal));
+            View fill = new View(this);
+            fill.setBackground(shape(wEarned >= wGoal ? MINT : ACCENT, 4, 0));
+            bar.addView(fill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(0.001f, frac)));
+            bar.addView(track, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Math.max(0.001f, 1 - frac)));
+            double pace = Days.weekPace(wEarned, dow);
+            text(wt, t("wk_pace", Text.crc(Math.floor(pace / 100) * 100)), 13, pace >= wGoal ? MINT : AMBER, MED);
+            double[] cc = store.cashSplit(monday, System.currentTimeMillis() + 1);
+            if (cc[0] + cc[1] > 0) text(wt, t("wk_cash", Text.crc(cc[0]), Text.crc(cc[1])), 12, SUB, REG).setPadding(0, dp(4), 0, 0);
+            wt.setOnClickListener(v -> { dataTab = "week"; navigate(DATA); });
         }
 
         // Your week: good and bad days by real ₡/h
@@ -1004,7 +1035,7 @@ public class MainActivity extends Activity {
         }
         embedded = true;
         try {
-            if ("week".equals(dataTab)) { embedded = false; uberWeek(); weekHistory(); embedded = true; weekModule(store.days(7)); }
+            if ("week".equals(dataTab)) { embedded = false; uberWeek(); weekHistory(); bestHours(); embedded = true; weekModule(store.days(7)); }
             else if ("map".equals(dataTab)) mapPage();
             else history();
         } finally { embedded = false; }
@@ -1127,6 +1158,40 @@ public class MainActivity extends Activity {
             if (!arrow.isEmpty()) text(bot, arrow, 12, col, MED);
         }
         note(content, t("w_history_note")).setPadding(dp(4), dp(6), 0, 0);
+    }
+
+    /** Weekday × 3-hour grid of what you earn on average, greener = more. */
+    private void bestHours() {
+        List<Trips.Trip> ts = store.trips(System.currentTimeMillis() - 56L * Days.DAY, System.currentTimeMillis());
+        caps(content, t("bh_title")).setPadding(dp(4), dp(18), 0, 0);
+        LinearLayout box = bentoTile(content, SURFACE, LINE);
+        if (ts.size() < 10) { text(box, t("bh_none"), 13, SUB, REG); return; }
+        double[][] g = Days.bestHours(ts);
+        double max = 1;
+        for (double[] r : g) for (double v : r) max = Math.max(max, v);
+        String[] days = "es".equals(store.lang()) ? new String[]{"L", "M", "M", "J", "V", "S", "D"} : new String[]{"M", "T", "W", "T", "F", "S", "S"};
+        String[] blocks = {"6", "9", "12", "15", "18", "21"};
+        LinearLayout head = hrow(box);
+        head.addView(new View(this), new LinearLayout.LayoutParams(dp(26), 1));
+        for (String d : days) { TextView tv = text(head, d, 11, SUB, MED); tv.setGravity(Gravity.CENTER); tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); }
+        for (int b = 0; b < 6; b++) {
+            LinearLayout row = hrow(box);
+            ((LinearLayout.LayoutParams) row.getLayoutParams()).topMargin = dp(4);
+            TextView hl = text(row, blocks[b], 11, SUB, REG);
+            hl.setLayoutParams(new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
+            for (int d = 0; d < 7; d++) {
+                double v = g[d][b];
+                TextView cell = text(row, v < 0 ? "" : (v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v))), 10, TXT, MED);
+                cell.setGravity(Gravity.CENTER);
+                cell.setMinHeight(dp(26));
+                int alpha = v < 0 ? 0 : (int) (40 + 215 * Math.min(1, v / max));
+                cell.setBackground(shape(v < 0 ? SURFACE2 : ((alpha << 24) | (MINT & 0x00FFFFFF)), 6, 0));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                clp.leftMargin = dp(2); clp.rightMargin = dp(2);
+                cell.setLayoutParams(clp);
+            }
+        }
+        note(content, t("bh_note")).setPadding(dp(4), dp(6), 0, 0);
     }
 
     private void saveSafety() { store.saveProfile(draft); show(SAFETY); }
