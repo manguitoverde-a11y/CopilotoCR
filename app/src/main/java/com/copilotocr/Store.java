@@ -552,25 +552,65 @@ public class Store extends SQLiteOpenHelper {
     }
 
     // ---------- Learning log (how Uber builds each card) ----------
-    private java.io.File learningFile() { return new java.io.File(appContext.getFilesDir(), "learning.txt"); }
+    // ---------- Learning log: one file per day, the last 7 days only ----------
+    private java.io.File learningDir() {
+        java.io.File d = new java.io.File(appContext.getFilesDir(), "learning");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private static String dayKey(long ts) {
+        return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date(ts));
+    }
+
+    private long lastLearningCleanup;
 
     public void appendLearning(String block) {
-        try (java.io.FileWriter w = new java.io.FileWriter(learningFile(), true)) {
+        long now = System.currentTimeMillis();
+        java.io.File f = new java.io.File(learningDir(), dayKey(now) + ".txt");
+        try (java.io.FileWriter w = new java.io.FileWriter(f, true)) {
             w.write(block);
             w.write("\n----\n");
         } catch (Exception ignored) {}
-        java.io.File f = learningFile();
-        if (f.length() > 400_000) { //keep it small: drop the oldest half
+        if (f.length() > 1_500_000) { // a very busy day: keep its newest half
             try {
                 String all = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
                 java.nio.file.Files.write(f.toPath(), all.substring(all.length() / 2).getBytes("UTF-8"));
             } catch (Exception ignored) {}
         }
+        if (now - lastLearningCleanup > 3600_000L) {
+            lastLearningCleanup = now;
+            String oldest = dayKey(now - 6 * 86_400_000L);
+            java.io.File[] files = learningDir().listFiles();
+            if (files != null) for (java.io.File x : files) if (x.getName().compareTo(oldest) < 0) x.delete();
+            new java.io.File(appContext.getFilesDir(), "learning.txt").delete();   // old single-file log
+        }
     }
 
-    public String learningLog() {
-        try { return new String(java.nio.file.Files.readAllBytes(learningFile().toPath()), "UTF-8"); }
-        catch (Exception e) { return ""; }
+    /** The log of the last {@code days} days (1 = today), oldest first, with a header per day. */
+    public String learningLog(int days) {
+        StringBuilder sb = new StringBuilder();
+        long now = System.currentTimeMillis();
+        for (int i = days - 1; i >= 0; i--) {
+            String k = dayKey(now - i * 86_400_000L);
+            java.io.File f = new java.io.File(learningDir(), k + ".txt");
+            if (!f.exists()) continue;
+            try {
+                sb.append("===== ").append(k, 0, 4).append('-').append(k, 4, 6).append('-').append(k, 6, 8).append(" =====\n");
+                sb.append(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8")).append('\n');
+            } catch (Exception ignored) {}
+        }
+        return sb.toString();
+    }
+
+    public String learningLog() { return learningLog(2); }
+
+    /** Size on disk of the whole week of logs, in KB (without reading them). */
+    public long learningKb() {
+        long b = 0;
+        java.io.File[] files = learningDir().listFiles();
+        if (files != null) for (java.io.File x : files) b += x.length();
+        return b / 1024;
     }
 
     /** Average speed of the driver's own trips in the last 30 days (Uber history), for drive-home times. */

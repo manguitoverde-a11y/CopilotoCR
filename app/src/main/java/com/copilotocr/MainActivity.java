@@ -1497,7 +1497,7 @@ public class MainActivity extends Activity {
         TextView exp = text(lm, t("export_log"), 14, ACCENT, MED);
         exp.setPadding(0, dp(12), 0, 0);
         exp.setOnClickListener(v -> exportLog());
-        text(lm, store.learningLog().length() / 1024 + " KB", 12, SUB, REG).setPadding(0, dp(4), 0, 0);
+        text(lm, t("learn_size", store.learningKb()), 12, SUB, REG).setPadding(0, dp(4), 0, 0);
     }
 
     // ===================== VEHICLE =====================
