@@ -20,12 +20,17 @@ import java.util.Locale;
 /** Everything stays on the phone: settings and zones in SharedPreferences, offers in SQLite. */
 public class Store extends SQLiteOpenHelper {
     private final SharedPreferences prefs;
+    /** Fast-changing and growing data live in their own small files, so saving settings stays instant. */
+    private final SharedPreferences diagPrefs, geoPrefs;
     private final Context appContext;
 
     public Store(Context c) {
         super(c.getApplicationContext(), "copiloto.db", null, 4);
         appContext = c.getApplicationContext();
         prefs = c.getApplicationContext().getSharedPreferences("copiloto", Context.MODE_PRIVATE);
+        diagPrefs = c.getApplicationContext().getSharedPreferences("copiloto_diag", Context.MODE_PRIVATE);
+        geoPrefs = c.getApplicationContext().getSharedPreferences("copiloto_geo", Context.MODE_PRIVATE);
+        moveOutOfMainPrefs();
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -44,6 +49,31 @@ public class Store extends SQLiteOpenHelper {
 
     private static void createDays(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, uber_earned REAL DEFAULT -1, online_min REAL DEFAULT 0)");
+    }
+
+    /** Indexes so lookups by time stay fast as history grows; history older than 90 days is dropped. */
+    @Override public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (db.isReadOnly()) return;
+        try {
+            db.execSQL("CREATE INDEX IF NOT EXISTS offers_ts ON offers(ts)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS trips_ts ON trips(ts)");
+            db.execSQL("DELETE FROM offers WHERE ts < ?", new Object[]{System.currentTimeMillis() - 90L * 86_400_000L});
+        } catch (Exception ignored) {}
+    }
+
+    /** One-time: diagnostics and the place cache used to share the settings file, which made every save slower. */
+    private void moveOutOfMainPrefs() {
+        if (prefs.getBoolean("splitPrefsV1", false)) return;
+        SharedPreferences.Editor main = prefs.edit(), d = diagPrefs.edit(), g = geoPrefs.edit();
+        for (java.util.Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+            String k = e.getKey();
+            if (!(e.getValue() instanceof String)) continue;
+            if (k.startsWith("diag:")) { d.putString(k, (String) e.getValue()); main.remove(k); }
+            else if (k.startsWith("geo:")) { g.putString(k, (String) e.getValue()); main.remove(k); }
+        }
+        d.apply(); g.apply();
+        main.putBoolean("splitPrefsV1", true).apply();
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
@@ -121,12 +151,12 @@ public class Store extends SQLiteOpenHelper {
     public void setLang(String l) { prefs.edit().putString("lang", l).apply(); }
 
     // ---------- Diagnostics (what the reader last saw) ----------
-    public void setDiag(String key, String value) { prefs.edit().putString("diag:" + key, value).apply(); }
+    public void setDiag(String key, String value) { diagPrefs.edit().putString("diag:" + key, value).apply(); }
 
     /** Written immediately: used when the app is about to crash. */
-    public void setDiagNow(String key, String value) { prefs.edit().putString("diag:" + key, value).commit(); }
+    public void setDiagNow(String key, String value) { diagPrefs.edit().putString("diag:" + key, value).commit(); }
 
-    public String diag(String key) { return prefs.getString("diag:" + key, ""); }
+    public String diag(String key) { return diagPrefs.getString("diag:" + key, ""); }
 
     /** Uber's weekly summaries, newest first (kept by their "7 dic - 14 dic" label). */
     public void saveWeek(Weekly.Week w) {
@@ -299,7 +329,7 @@ public class Store extends SQLiteOpenHelper {
     public void setUberEarnedToday(double crc) {
         // Uber's daily total only grows during the day. The same spot can briefly show a smaller amount
         // (a single trip, another view after a tap): never let that replace the day's total.
-        if (hasUberEarnedToday() && crc < prefs.getFloat("uberEarned", 0)) return;
+        if (hasUberEarnedToday() && crc <= prefs.getFloat("uberEarned", 0) + 0.5) return;   // same or smaller: nothing to write
         prefs.edit().putLong("uberEarnedDay", startOfToday()).putFloat("uberEarned", (float) crc).apply();
         try {
             SQLiteDatabase db = getWritableDatabase();
@@ -527,7 +557,7 @@ public class Store extends SQLiteOpenHelper {
 
     // ---------- Geocoding cache ----------
     public double[] cachedPoint(String key) {
-        String v = prefs.getString("geo:" + key, null);
+        String v = geoPrefs.getString("geo:" + key, null);
         if (v == null) return null;
         if (v.isEmpty()) return new double[0];
         String[] p = v.split(",");
@@ -535,7 +565,7 @@ public class Store extends SQLiteOpenHelper {
     }
 
     public void cachePoint(String key, double[] point) {
-        prefs.edit().putString("geo:" + key, point == null || point.length < 2 ? "" : point[0] + "," + point[1]).apply();
+        geoPrefs.edit().putString("geo:" + key, point == null || point.length < 2 ? "" : point[0] + "," + point[1]).apply();
     }
 
     public void clearHistory() { getWritableDatabase().delete("offers", null, null); }

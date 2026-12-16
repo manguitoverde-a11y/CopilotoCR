@@ -354,7 +354,11 @@ public class OfferService extends AccessibilityService {
 
         Profile profile = store.profile();
         boolean goal = store.goalReachedToday(profile);
-        try { topBar = Market.topPerKm(store.marketHistory(), hourNow()); } catch (Exception ex) { topBar = Market.RESEARCH_TOP_PER_KM; }
+        // The market bar barely moves: recompute it every 10 minutes, not on every offer
+        if (SystemClock.uptimeMillis() - topBarAt > 10 * 60_000L || topBarAt == 0) {
+            try { topBar = Market.topPerKm(store.marketHistory(), hourNow()); } catch (Exception ex) { topBar = Market.RESEARCH_TOP_PER_KM; }
+            topBarAt = SystemClock.uptimeMillis();
+        }
         Evaluation e = Evaluation.of(offer, profile, store.zones(), hourNow(), goal, topBar);
         current = e;
         anchorTop = uberCardTop(items, offer);
@@ -388,6 +392,7 @@ public class OfferService extends AccessibilityService {
 
     /** ₡/km for a "top" offer right now (research value until enough offers are learned). */
     private double topBar = Market.RESEARCH_TOP_PER_KM;
+    private long topBarAt;
 
     /** Where Uber's offer card starts on screen (top of its product/fare line), or -1 if unknown. */
     private int anchorTop = -1;
